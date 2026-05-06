@@ -8,6 +8,7 @@ import DetalleRamo from './pages/DetalleRamo';
 import GestionAlumnos from './pages/GestionAlumnos';
 import DetalleUnidad from './pages/DetalleUnidad';
 import CreadorPrueba from './pages/CreadorPrueba';
+import ResultadosPrueba from './pages/ResultadosPrueba';
 
 import LoginAlumno from './pages/LoginAlumno';
 import DashboardAlumno from './pages/DashboardAlumno';
@@ -32,6 +33,7 @@ function App() {
         <Route path="/unidad/:id" element={<DetalleUnidad />} />
         <Route path="/unidad/:id/crear-prueba" element={<CreadorPrueba />} />
         <Route path="/alumnos-profesor" element={<GestionAlumnos />} />
+        <Route path="/resultados-prueba/:id" element={<ResultadosPrueba />} />
 
         <Route path="/acceso-alumno" element={<LoginAlumno />} />
         <Route path="/dashboard-alumno" element={<DashboardAlumno />} />

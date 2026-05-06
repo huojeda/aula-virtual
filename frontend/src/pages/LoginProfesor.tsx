@@ -2,18 +2,39 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, Mail, ArrowLeft, LogIn } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
+import { supabase } from '../lib/supabase'; // <-- Importamos nuestra conexión
 
 export default function LoginProfesor() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [cargando, setCargando] = useState(false); // <-- Estado para el botón de carga
 
   const navigate = useNavigate();
   
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Intentando iniciar sesión con:', email);
-    // Simulamos que el login fue exitoso y lo enviamos al dashboard
-    navigate('/dashboard-profesor');
+    setCargando(true);
+
+    try {
+      // Intentamos iniciar sesión en Supabase
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: password,
+      });
+
+      if (error) {
+        // Si Supabase rechaza las credenciales, mostramos una alerta
+        alert("Error de acceso: " + error.message);
+      } else {
+        // Si el login es exitoso, viajamos al dashboard
+        navigate('/dashboard-profesor');
+      }
+    } catch (error) {
+      console.error("Error de conexión:", error);
+      alert("Error al intentar comunicarse con el servidor.");
+    } finally {
+      setCargando(false);
+    }
   };
 
   return (
@@ -95,9 +116,10 @@ export default function LoginProfesor() {
             {/* Botón Submit */}
             <button
               type="submit"
-              className="w-full bg-[#8b7355] hover:bg-[#766248] text-white font-bold py-3 px-4 rounded-xl transition-all shadow-md hover:shadow-lg mt-4 flex justify-center items-center"
+              disabled={cargando}
+              className="w-full bg-[#8b7355] hover:bg-[#766248] text-white font-bold py-3 px-4 rounded-xl transition-all shadow-md hover:shadow-lg mt-4 flex justify-center items-center disabled:opacity-70 disabled:cursor-not-allowed"
             >
-              Iniciar Sesión
+              {cargando ? 'Conectando...' : 'Iniciar Sesión'}
             </button>
           </form>
 

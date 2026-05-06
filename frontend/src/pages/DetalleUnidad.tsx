@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, FolderOpen, FileText, Plus, Link as LinkIcon, 
@@ -6,67 +6,173 @@ import {
   Pencil, Trash2, PlaySquare, MonitorPlay, ListChecks, UploadCloud
 } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
+import { supabase } from '../lib/supabase';
 
 export default function DetalleUnidad() {
   const { id } = useParams();
   const navigate = useNavigate();
   
-  const nombreUnidad = "Unidad 1: Álgebra Básica";
-  const pinUnidad = "5589";
-  const linkUnidad = "aulavirtual.cl/u/alg-1";
+  const [nombreUnidad, setNombreUnidad] = useState('Cargando...');
+  const [pinUnidad, setPinUnidad] = useState('...');
+  const [materiales, setMateriales] = useState<any[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [subiendo, setSubiendo] = useState(false);
 
-  // 1. AHORA CADA MATERIAL TIENE UNA CATEGORÍA
-  const [materiales, setMateriales] = useState([
-    { id: 1, titulo: 'Presentación: Introducción al Álgebra', tipo: 'PDF', fecha: '06 May 2026', categoria: 'presentacion' },
-    { id: 2, titulo: 'Guía 1: Ecuaciones de 1° Grado', tipo: 'PDF', fecha: '06 May 2026', categoria: 'guia' },
-    { id: 3, titulo: 'Clase Grabada: Despejando la X', tipo: 'YouTube', fecha: '05 May 2026', categoria: 'video', url: 'https://youtube.com/watch?v=123' },
-    // Simulamos que ya creamos una prueba desde el "Creador de Pruebas"
-    { id: 4, titulo: 'Control 1: Álgebra Básica', tipo: 'Prueba Interactiva', fecha: '07 May 2026', categoria: 'prueba' },
-  ]);
+  const linkUnidad = `aulavirtual.cl/u/${pinUnidad}`;
 
-  // Estados para el Modal de Agregar Material
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [nuevoTitulo, setNuevoTitulo] = useState('');
-  const [nuevaCategoria, setNuevaCategoria] = useState('guia'); // Por defecto es guía
+  const [nuevaCategoria, setNuevaCategoria] = useState('guia'); 
   const [nuevoEnlaceVideo, setNuevoEnlaceVideo] = useState('');
+  
+  const [archivoFisico, setArchivoFisico] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  // NUEVO ESTADO: Para detectar cuando un archivo pasa por encima
+  const [arrastrando, setArrastrando] = useState(false);
 
   const [menuArchivoAbierto, setMenuArchivoAbierto] = useState<number | null>(null);
 
-  const handleAgregarMaterial = (e: React.FormEvent) => {
+  const fetchDatosUnidad = async () => {
+    setCargando(true);
+    try {
+      const { data: unidadData } = await supabase.from('unidades').select('titulo, pin').eq('id', id).single();
+      if (unidadData) {
+        setNombreUnidad(unidadData.titulo);
+        setPinUnidad(unidadData.pin);
+      }
+
+      const { data: materialesData, error } = await supabase
+        .from('materiales')
+        .select('*')
+        .eq('unidad_id', id)
+        .order('creado_at', { ascending: true });
+
+      if (error) throw error;
+      setMateriales(materialesData || []);
+    } catch (error) {
+      console.error("Error cargando unidad:", error);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDatosUnidad();
+  }, [id]);
+
+  const handleAgregarMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
-    const fechaHoy = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '');
+    setSubiendo(true);
     
-    // Configuramos el tipo dependiendo de la categoría elegida
     let tipoMaterial = 'PDF';
     if (nuevaCategoria === 'video') tipoMaterial = 'YouTube';
     if (nuevaCategoria === 'presentacion') tipoMaterial = 'PPT/PDF';
 
-    const nuevoArchivo = {
-      id: Date.now(),
-      titulo: nuevoTitulo,
-      tipo: tipoMaterial,
-      fecha: fechaHoy,
-      categoria: nuevaCategoria,
-      url: nuevaCategoria === 'video' ? nuevoEnlaceVideo : undefined
-    };
+    let urlFinal = nuevaCategoria === 'video' ? nuevoEnlaceVideo : '';
 
-    setMateriales([...materiales, nuevoArchivo]);
-    setIsModalOpen(false);
-    setNuevoTitulo('');
-    setNuevoEnlaceVideo('');
-    setNuevaCategoria('guia');
+    try {
+      if (nuevaCategoria !== 'video') {
+        if (!archivoFisico) {
+          alert("Por favor, selecciona o arrastra un archivo.");
+          setSubiendo(false);
+          return;
+        }
+
+        const nombreUnico = `${Date.now()}_${archivoFisico.name.replace(/\s+/g, '_')}`;
+        const rutaArchivo = `${id}/${nombreUnico}`;
+
+        // 1. Subir a Storage
+        const { error: uploadError } = await supabase.storage
+          .from('materiales')
+          .upload(rutaArchivo, archivoFisico);
+
+        if (uploadError) throw uploadError;
+
+        // 2. Obtener Link
+        const { data: publicUrlData } = supabase.storage.from('materiales').getPublicUrl(rutaArchivo);
+        urlFinal = publicUrlData.publicUrl;
+      }
+
+      // 3. Guardar en Base de Datos
+      const { data, error } = await supabase.from('materiales').insert([
+        {
+          unidad_id: id,
+          titulo: nuevoTitulo,
+          tipo: tipoMaterial,
+          categoria: nuevaCategoria,
+          url: urlFinal
+        }
+      ]).select();
+
+      if (error) throw error;
+
+      setMateriales([...materiales, data[0]]);
+      setIsModalOpen(false);
+      setNuevoTitulo('');
+      setNuevoEnlaceVideo('');
+      setNuevaCategoria('guia');
+      setArchivoFisico(null);
+    } catch (error: any) {
+      alert("Error al subir el material: " + (error.message || "Revisa la base de datos"));
+    } finally {
+      setSubiendo(false);
+    }
   };
 
-  const handleEliminarArchivo = (id: number) => {
-    setMateriales(materiales.filter(archivo => archivo.id !== id));
+  const handleEliminarArchivo = async (materialId: any) => {
+    if (!window.confirm("¿Estás seguro de eliminar este material?")) return;
+    try {
+      const { error } = await supabase.from('materiales').delete().eq('id', materialId);
+      if (error) throw error;
+      setMateriales(materiales.filter(m => m.id !== materialId));
+      setMenuArchivoAbierto(null);
+    } catch (error) {
+      alert("Error al eliminar material");
+    }
+  };
+
+  const handleEditarArchivo = async (materialId: any, tituloActual: string) => {
+    const nuevoNombre = window.prompt("Ingresa el nuevo nombre:", tituloActual);
+    if (!nuevoNombre || nuevoNombre.trim() === "" || nuevoNombre === tituloActual) {
+      setMenuArchivoAbierto(null);
+      return;
+    }
+    try {
+      const { error } = await supabase.from('materiales').update({ titulo: nuevoNombre }).eq('id', materialId);
+      if (error) throw error;
+      setMateriales(materiales.map(m => m.id === materialId ? { ...m, titulo: nuevoNombre } : m));
+    } catch (error) {
+      alert("Error al editar");
+    }
     setMenuArchivoAbierto(null);
   };
 
-  // 2. FUNCIÓN MÁGICA: Dibuja una sección solo si tiene elementos
+  const formatearFecha = (fechaDb: string) => {
+    return new Date(fechaDb).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '');
+  };
+
+  // EVENTOS PARA ARRASTRAR Y SOLTAR
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setArrastrando(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setArrastrando(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setArrastrando(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      setArchivoFisico(e.dataTransfer.files[0]);
+    }
+  };
+
   const renderSeccion = (tituloSeccion: string, categoriaAbuscar: string, Icono: any, colorClase: string) => {
     const itemsFiltrados = materiales.filter(m => m.categoria === categoriaAbuscar);
-    
-    // SI NO HAY NADA EN ESTA CATEGORÍA, DEVOLVEMOS NULL (No se renderiza en la pantalla)
     if (itemsFiltrados.length === 0) return null;
 
     return (
@@ -83,7 +189,6 @@ export default function DetalleUnidad() {
           {itemsFiltrados.map((archivo) => (
             <div key={archivo.id} className="bg-white/60 hover:bg-white/90 transition-colors rounded-2xl p-4 flex items-center justify-between border border-white/40 shadow-sm group">
               <div className="flex items-center gap-4">
-                {/* Cambiamos el color del icono interno según la categoría */}
                 <div className={`p-3 rounded-xl shadow-sm ${
                   categoriaAbuscar === 'video' ? 'bg-red-100 text-red-600' :
                   categoriaAbuscar === 'presentacion' ? 'bg-orange-100 text-orange-600' :
@@ -95,18 +200,37 @@ export default function DetalleUnidad() {
                 <div>
                   <h3 className="font-bold text-stone-800">{archivo.titulo}</h3>
                   <p className="text-xs text-stone-500 font-medium mt-0.5">
-                    {categoriaAbuscar === 'video' ? 'Enlace Externo' : `Subido el ${archivo.fecha}`} • {archivo.tipo}
+                    {categoriaAbuscar === 'video' ? 'Enlace Externo' : `Subido el ${formatearFecha(archivo.creado_at)}`} • {archivo.tipo}
                   </p>
                 </div>
               </div>
               
               <div className="flex gap-2 relative">
-                <button className="p-2.5 text-stone-400 hover:text-[#8b7355] hover:bg-[#8b7355]/10 rounded-xl transition-colors" title={categoriaAbuscar === 'video' ? "Ver Video" : categoriaAbuscar === 'prueba' ? "Ver Resultados" : "Descargar"}>
-                  {categoriaAbuscar === 'video' ? <LinkIcon className="h-5 w-5" /> : 
-                   categoriaAbuscar === 'prueba' ? <ListChecks className="h-5 w-5" /> : 
-                   <FileDown className="h-5 w-5" />}
-                </button>
                 
+                {/* BOTONES DE ACCIÓN PRINCIPAL (Ver Video, Ver Resultados, Descargar) */}
+                {categoriaAbuscar === 'prueba' ? (
+                  // Si es prueba, navegamos a la pantalla de Resultados
+                  <button 
+                    onClick={() => navigate(`/resultados-prueba/${archivo.url.split('/').pop()}`)}
+                    className="p-2.5 text-emerald-600 hover:text-emerald-700 bg-emerald-100 hover:bg-emerald-200 rounded-xl transition-colors inline-flex" 
+                    title="Ver Resultados"
+                  >
+                    <ListChecks className="h-5 w-5" />
+                  </button>
+                ) : (
+                  // Si NO es prueba, es un link o un archivo descargable
+                  <a 
+                    href={archivo.url} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="p-2.5 text-stone-400 hover:text-[#8b7355] hover:bg-[#8b7355]/10 rounded-xl transition-colors inline-flex" 
+                    title={categoriaAbuscar === 'video' ? "Ver Video" : "Descargar Archivo"}
+                  >
+                    {categoriaAbuscar === 'video' ? <LinkIcon className="h-5 w-5" /> : <FileDown className="h-5 w-5" />}
+                  </a>
+                )}
+                
+                {/* Botón de opciones (3 puntitos) */}
                 <button onClick={() => setMenuArchivoAbierto(menuArchivoAbierto === archivo.id ? null : archivo.id)} className="p-2.5 text-stone-400 hover:text-stone-800 hover:bg-stone-200 rounded-xl transition-colors">
                   <MoreVertical className="h-5 w-5" />
                 </button>
@@ -115,7 +239,7 @@ export default function DetalleUnidad() {
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMenuArchivoAbierto(null)}></div>
                     <div className="absolute top-12 right-0 w-44 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 z-50 overflow-hidden">
-                      <button onClick={() => setMenuArchivoAbierto(null)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-100 flex items-center gap-2">
+                      <button onClick={() => handleEditarArchivo(archivo.id, archivo.titulo)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-100 flex items-center gap-2">
                         <Pencil className="h-4 w-4" /> Editar
                       </button>
                       <div className="h-px bg-stone-200 my-1"></div>
@@ -148,7 +272,7 @@ export default function DetalleUnidad() {
                 <FolderOpen className="h-6 w-6 text-[#8b7355]" />
                 {nombreUnidad}
               </h1>
-              <p className="text-sm text-stone-400 mt-1">Unidad #{id} • Matemáticas 1° Medio</p>
+              <p className="text-sm text-stone-400 mt-1">Gestión de Materiales</p>
             </div>
           </div>
           
@@ -163,7 +287,6 @@ export default function DetalleUnidad() {
         </header>
 
         <div className="p-8 max-w-5xl mx-auto w-full">
-          
           <div className="bg-[#e8dccb]/90 backdrop-blur-md border border-[#8b7355]/30 rounded-3xl p-6 mb-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-lg">
             <div>
               <h3 className="text-[#8b7355] font-bold text-sm uppercase tracking-wider mb-1 flex items-center gap-2">
@@ -184,31 +307,33 @@ export default function DetalleUnidad() {
           </div>
 
           <div className="bg-[#e8dccb]/80 backdrop-blur-md rounded-3xl shadow-xl border border-[#e8dcc4] p-8">
-            
-            {/* 3. AQUÍ LLAMAMOS A LA FUNCIÓN MÁGICA PARA DIBUJAR CADA SECCIÓN */}
-            {renderSeccion("Presentaciones de la Unidad", "presentacion", MonitorPlay, "text-orange-600")}
-            {renderSeccion("Guías y Documentos", "guia", FileText, "text-blue-600")}
-            {renderSeccion("Cápsulas de Video", "video", PlaySquare, "text-red-600")}
-            {renderSeccion("Pruebas y Controles", "prueba", ListChecks, "text-emerald-600")}
+            {cargando ? (
+              <p className="text-center py-10 text-stone-600 font-medium animate-pulse">Cargando material...</p>
+            ) : (
+              <>
+                {renderSeccion("Presentaciones de la Unidad", "presentacion", MonitorPlay, "text-orange-600")}
+                {renderSeccion("Guías y Documentos", "guia", FileText, "text-blue-600")}
+                {renderSeccion("Cápsulas de Video", "video", PlaySquare, "text-red-600")}
+                {renderSeccion("Pruebas y Controles", "prueba", ListChecks, "text-emerald-600")}
 
-            {/* Si no hay NADA en absoluto, mostramos el mensaje vacío */}
-            {materiales.length === 0 && (
-              <div className="text-center py-12">
-                <div className="bg-white/40 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <FolderOpen className="h-8 w-8 text-stone-400" />
-                </div>
-                <p className="text-stone-600 font-medium">Aún no hay material en esta unidad.</p>
-              </div>
+                {materiales.length === 0 && (
+                  <div className="text-center py-12">
+                    <div className="bg-white/40 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <FolderOpen className="h-8 w-8 text-stone-400" />
+                    </div>
+                    <p className="text-stone-600 font-medium">Aún no hay material en esta unidad.</p>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
       </div>
 
-      {/* MODAL INTELIGENTE: Agregar Material */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#fcf9f2] rounded-3xl p-8 max-w-md w-full shadow-2xl border border-[#e8dcc4] relative animate-in fade-in zoom-in-95 duration-200">
-            <button onClick={() => setIsModalOpen(false)} className="absolute top-6 right-6 text-stone-400 hover:text-stone-700 transition-colors">
+            <button onClick={() => { setIsModalOpen(false); setArchivoFisico(null); }} className="absolute top-6 right-6 text-stone-400 hover:text-stone-700 transition-colors" disabled={subiendo}>
               <X className="h-6 w-6" />
             </button>
             <h2 className="text-2xl font-bold text-stone-800 mb-6 flex items-center gap-2">
@@ -217,17 +342,16 @@ export default function DetalleUnidad() {
 
             <form onSubmit={handleAgregarMaterial} className="space-y-5">
               
-              {/* Selector de Categoría */}
               <div>
                 <label className="block text-sm font-bold text-stone-700 mb-2">¿Qué tipo de material vas a subir?</label>
                 <div className="grid grid-cols-3 gap-3">
-                  <button type="button" onClick={() => setNuevaCategoria('guia')} className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${nuevaCategoria === 'guia' ? 'bg-blue-50 border-blue-400 text-blue-700 shadow-sm' : 'bg-white border-stone-200 text-stone-500 hover:bg-stone-50'}`}>
+                  <button type="button" disabled={subiendo} onClick={() => setNuevaCategoria('guia')} className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${nuevaCategoria === 'guia' ? 'bg-blue-50 border-blue-400 text-blue-700 shadow-sm' : 'bg-white border-stone-200 text-stone-500 hover:bg-stone-50'}`}>
                     <FileText className="h-5 w-5" /> <span className="text-xs font-bold">Guía/Doc</span>
                   </button>
-                  <button type="button" onClick={() => setNuevaCategoria('presentacion')} className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${nuevaCategoria === 'presentacion' ? 'bg-orange-50 border-orange-400 text-orange-700 shadow-sm' : 'bg-white border-stone-200 text-stone-500 hover:bg-stone-50'}`}>
+                  <button type="button" disabled={subiendo} onClick={() => setNuevaCategoria('presentacion')} className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${nuevaCategoria === 'presentacion' ? 'bg-orange-50 border-orange-400 text-orange-700 shadow-sm' : 'bg-white border-stone-200 text-stone-500 hover:bg-stone-50'}`}>
                     <MonitorPlay className="h-5 w-5" /> <span className="text-xs font-bold">PPT</span>
                   </button>
-                  <button type="button" onClick={() => setNuevaCategoria('video')} className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${nuevaCategoria === 'video' ? 'bg-red-50 border-red-400 text-red-700 shadow-sm' : 'bg-white border-stone-200 text-stone-500 hover:bg-stone-50'}`}>
+                  <button type="button" disabled={subiendo} onClick={() => setNuevaCategoria('video')} className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${nuevaCategoria === 'video' ? 'bg-red-50 border-red-400 text-red-700 shadow-sm' : 'bg-white border-stone-200 text-stone-500 hover:bg-stone-50'}`}>
                     <PlaySquare className="h-5 w-5" /> <span className="text-xs font-bold">Video</span>
                   </button>
                 </div>
@@ -235,31 +359,55 @@ export default function DetalleUnidad() {
 
               <div>
                 <label className="block text-sm font-bold text-stone-700 mb-2">Título del Material</label>
-                <input type="text" required value={nuevoTitulo} onChange={(e) => setNuevoTitulo(e.target.value)} placeholder="Ej: Ecuaciones de 1° Grado" className="w-full px-4 py-3 rounded-xl border border-stone-300 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#8b7355] transition-all"/>
+                <input type="text" required disabled={subiendo} value={nuevoTitulo} onChange={(e) => setNuevoTitulo(e.target.value)} placeholder="Ej: Ecuaciones de 1° Grado" className="w-full px-4 py-3 rounded-xl border border-stone-300 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#8b7355] transition-all"/>
               </div>
 
-              {/* Si es video, pide Link. Si no, pide archivo */}
               {nuevaCategoria === 'video' ? (
                 <div className="animate-in fade-in slide-in-from-top-2">
                   <label className="block text-sm font-bold text-stone-700 mb-2">Enlace de YouTube</label>
                   <div className="relative">
                     <PlaySquare className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-stone-400" />
-                    <input type="url" required value={nuevoEnlaceVideo} onChange={(e) => setNuevoEnlaceVideo(e.target.value)} placeholder="https://youtube.com/..." className="w-full pl-10 pr-4 py-3 rounded-xl border border-stone-300 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#8b7355] transition-all"/>
+                    <input type="url" required disabled={subiendo} value={nuevoEnlaceVideo} onChange={(e) => setNuevoEnlaceVideo(e.target.value)} placeholder="https://youtube.com/..." className="w-full pl-10 pr-4 py-3 rounded-xl border border-stone-300 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#8b7355] transition-all"/>
                   </div>
                 </div>
               ) : (
                 <div className="animate-in fade-in slide-in-from-top-2">
-                  <label className="block text-sm font-bold text-stone-700 mb-2">Archivo ({nuevaCategoria === 'guia' ? 'PDF' : 'PDF/PPT'})</label>
-                  <div className="w-full border-2 border-dashed border-stone-300 rounded-xl p-5 text-center bg-stone-50 hover:bg-stone-100 transition-colors cursor-pointer group">
-                    <UploadCloud className="h-8 w-8 text-stone-400 mx-auto mb-2 group-hover:text-[#8b7355] transition-colors" />
-                    <p className="text-sm font-bold text-stone-700">Haz clic o arrastra tu archivo aquí</p>
+                  <label className="block text-sm font-bold text-stone-700 mb-2">Archivo ({nuevaCategoria === 'guia' ? 'PDF/Word' : 'PDF/PPT'})</label>
+                  
+                  <input 
+                    type="file" 
+                    className="hidden" 
+                    ref={fileInputRef} 
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) setArchivoFisico(e.target.files[0]);
+                    }}
+                  />
+                  
+                  {/* CAJA CON ARRASTRAR Y SOLTAR ACTIVADO */}
+                  <div 
+                    onClick={() => !subiendo && fileInputRef.current?.click()}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    className={`w-full border-2 border-dashed ${archivoFisico ? 'border-[#8b7355] bg-[#8b7355]/10' : arrastrando ? 'border-[#8b7355] bg-[#8b7355]/20 scale-[1.02]' : 'border-stone-300 bg-stone-50 hover:bg-stone-100'} rounded-xl p-5 text-center transition-all cursor-pointer group`}
+                  >
+                    <UploadCloud className={`h-8 w-8 mx-auto mb-2 transition-colors ${archivoFisico || arrastrando ? 'text-[#8b7355]' : 'text-stone-400 group-hover:text-[#8b7355]'}`} />
+                    <p className="text-sm font-bold text-stone-700 pointer-events-none">
+                      {archivoFisico ? archivoFisico.name : 'Haz clic o arrastra tu archivo aquí'}
+                    </p>
                   </div>
                 </div>
               )}
 
               <div className="flex gap-4 pt-2 border-t border-stone-200 mt-4">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 px-4 py-3 rounded-xl font-bold text-stone-600 bg-stone-200 hover:bg-stone-300 transition-colors">Cancelar</button>
-                <button type="submit" className="flex-1 px-4 py-3 rounded-xl font-bold text-white bg-[#8b7355] hover:bg-[#766248] shadow-md transition-colors">Agregar Material</button>
+                <button type="button" onClick={() => { setIsModalOpen(false); setArchivoFisico(null); }} disabled={subiendo} className="flex-1 px-4 py-3 rounded-xl font-bold text-stone-600 bg-stone-200 hover:bg-stone-300 transition-colors disabled:opacity-50">Cancelar</button>
+                <button type="submit" disabled={subiendo} className="flex-1 px-4 py-3 rounded-xl font-bold text-white bg-[#8b7355] hover:bg-[#766248] shadow-md transition-colors disabled:opacity-70 flex items-center justify-center gap-2">
+                  {subiendo ? (
+                    <><UploadCloud className="h-4 w-4 animate-bounce" /> Subiendo...</>
+                  ) : (
+                    'Agregar Material'
+                  )}
+                </button>
               </div>
             </form>
 
