@@ -10,6 +10,10 @@ import DetalleUnidad from './pages/DetalleUnidad';
 import CreadorPrueba from './pages/CreadorPrueba';
 
 import LoginAlumno from './pages/LoginAlumno';
+import DashboardAlumno from './pages/DashboardAlumno';
+import DetalleRamoAlumno from './pages/DetalleRamoAlumno';
+import DetalleUnidadAlumno from './pages/DetalleUnidadAlumno';
+import CalendarioAlumno from './pages/CalendarioAlumno';
 
 import ClaseCompartida from './pages/ClaseCompartida';
 
@@ -30,6 +34,11 @@ function App() {
         <Route path="/alumnos-profesor" element={<GestionAlumnos />} />
 
         <Route path="/acceso-alumno" element={<LoginAlumno />} />
+        <Route path="/dashboard-alumno" element={<DashboardAlumno />} />
+        <Route path="/alumno/ramo/:id" element={<DetalleRamoAlumno />} />
+        <Route path="/alumno/unidad/:id" element={<DetalleUnidadAlumno />} />
+        <Route path="/calendario-alumno" element={<CalendarioAlumno />} />
+        
 
         <Route path="/clase/:token" element={<ClaseCompartida />} />
 

@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, ArrowLeft, GraduationCap, IdCard } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
 
 export default function LoginAlumno() {
+  const navigate = useNavigate();
   const [rut, setRut] = useState('');
   const [password, setPassword] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     console.log('Intentando iniciar sesión alumno con RUT:', rut);
+    navigate('/dashboard-alumno');
   };
 
   return (
