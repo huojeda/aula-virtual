@@ -1,0 +1,202 @@
+import { useState } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { 
+  ArrowLeft, BookOpen, Plus, Link as LinkIcon, 
+  MoreVertical, X, Lock, Copy, Pencil, Trash2, FolderOpen
+} from 'lucide-react';
+import fondoImg from '../assets/Fondo.png';
+
+export default function DetalleRamo() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  
+  const nombreRamo = "Matemáticas 1° Medio";
+  const pinRamo = "2024";
+  const linkRamo = "aulavirtual.cl/r/mate-1";
+
+  // Ahora el estado guarda UNIDADES, no materiales sueltos
+  const [unidades, setUnidades] = useState([
+    { id: 1, titulo: 'Unidad 1: Álgebra Básica', pin: '5589', link: 'aulavirtual.cl/u/alg-1', cantidadArchivos: 4 },
+    { id: 2, titulo: 'Unidad 2: Geometría', pin: '7721', link: 'aulavirtual.cl/u/geo-2', cantidadArchivos: 2 },
+  ]);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [nuevoTitulo, setNuevoTitulo] = useState('');
+  const [menuUnidadAbierto, setMenuUnidadAbierto] = useState<number | null>(null);
+
+  const handleCrearUnidad = (e: React.FormEvent) => {
+    e.preventDefault();
+    const pinAleatorio = Math.floor(1000 + Math.random() * 9000).toString();
+    const nuevaUnidad = { 
+      id: Date.now(), 
+      titulo: nuevoTitulo, 
+      pin: pinAleatorio, 
+      link: `aulavirtual.cl/u/${Date.now().toString().slice(-4)}`,
+      cantidadArchivos: 0 
+    };
+    setUnidades([...unidades, nuevaUnidad]); // Agregamos al final para mantener el orden de las unidades
+    setIsModalOpen(false);
+    setNuevoTitulo('');
+  };
+
+  const handleEliminarUnidad = (id: number) => {
+    setUnidades(unidades.filter(unidad => unidad.id !== id));
+    setMenuUnidadAbierto(null);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col font-sans text-stone-800 relative overflow-hidden" style={{ backgroundImage: `url(${fondoImg})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+      <div className="absolute inset-0 bg-stone-900/85 z-0"></div>
+
+      <div className="z-10 w-full h-screen flex flex-col overflow-y-auto">
+        <header className="bg-white/5 backdrop-blur-sm border-b border-white/10 px-8 py-5 flex items-center justify-between sticky top-0 z-20">
+          <div className="flex items-center gap-4">
+            <Link to="/dashboard-profesor" className="bg-white/10 p-2 rounded-xl text-white hover:bg-white/20 transition-colors">
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+            <div>
+              <h1 className="text-2xl font-bold text-[#fcf9f2] flex items-center gap-3">
+                <BookOpen className="h-6 w-6 text-[#8b7355]" /> {nombreRamo}
+              </h1>
+              <p className="text-sm text-stone-400 mt-1">ID del Curso: #{id}</p>
+            </div>
+          </div>
+          <button onClick={() => setIsModalOpen(true)} className="bg-[#8b7355] hover:bg-[#766248] text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-md">
+            <Plus className="h-5 w-5" /> Nueva Unidad
+          </button>
+        </header>
+
+        <div className="p-8 max-w-5xl mx-auto w-full">
+          
+          {/* Tarjeta de Acceso del RAMO COMPLETO */}
+          <div className="bg-[#e8dccb]/90 backdrop-blur-md border border-[#8b7355]/30 rounded-3xl p-6 mb-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-lg">
+            <div>
+              <h3 className="text-[#8b7355] font-bold text-sm uppercase tracking-wider mb-1 flex items-center gap-2">
+                <LinkIcon className="h-4 w-4" /> Acceso al Ramo Completo
+              </h3>
+              <p className="text-stone-700 text-sm font-medium">Este link da acceso a todas las unidades del ramo.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+              <div className="bg-white/80 px-4 py-2.5 rounded-xl border border-[#e8dcc4] flex items-center justify-between gap-4 shadow-sm flex-1 md:flex-none">
+                <span className="font-mono text-sm text-stone-600 truncate max-w-[200px]">{linkRamo}</span>
+                <button className="text-stone-400 hover:text-[#8b7355] transition-colors" title="Copiar Link"><Copy className="h-4 w-4" /></button>
+              </div>
+              <div className="bg-white/80 px-4 py-2.5 rounded-xl border border-[#e8dcc4] flex items-center justify-between gap-4 shadow-sm flex-1 md:flex-none">
+                <div className="flex items-center gap-2"><Lock className="h-4 w-4 text-stone-400" /><span className="text-xs font-bold text-stone-500 uppercase">PIN:</span></div>
+                <span className="font-mono font-bold text-lg text-[#8b7355] tracking-widest">{pinRamo}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Área de Unidades */}
+          <div className="bg-[#e8dccb]/80 backdrop-blur-md rounded-3xl shadow-xl border border-[#e8dcc4] p-8">
+            <h2 className="text-xl font-bold text-stone-800 mb-6 border-b border-stone-400/20 pb-4">
+              Unidades de Estudio
+            </h2>
+
+            <div className="grid grid-cols-1 gap-4">
+              {unidades.map((unidad) => (
+                <div 
+                  key={unidad.id} 
+                  onClick={() => navigate(`/unidad/${unidad.id}`)} // Al hacer clic, entramos a la unidad
+                  className="bg-white/60 hover:bg-white/90 transition-all rounded-2xl p-5 border border-white/40 shadow-sm group cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  
+                  {/* Info de la Unidad */}
+                  <div className="flex items-center gap-4">
+                    <div className="bg-[#8b7355]/10 p-3.5 rounded-xl text-[#8b7355] shadow-inner">
+                      <FolderOpen className="h-7 w-7" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-lg text-stone-800">{unidad.titulo}</h3>
+                      <p className="text-sm text-stone-500 font-medium mt-0.5">
+                        {unidad.cantidadArchivos} archivos en esta unidad
+                      </p>
+                    </div>
+                  </div>
+                  
+                  {/* Controles de la Unidad (Link, PIN, Opciones) */}
+                  <div className="flex items-center gap-4 bg-white/50 p-2 rounded-xl border border-stone-200" onClick={(e) => e.stopPropagation()}>
+                    
+                    {/* Link Específico de Unidad */}
+                    <div className="flex items-center gap-2 px-3 border-r border-stone-300">
+                      <LinkIcon className="h-4 w-4 text-stone-400" />
+                      <span className="text-xs font-mono text-stone-600 truncate w-24" title={unidad.link}>{unidad.link}</span>
+                      <button className="text-stone-400 hover:text-[#8b7355]" title="Copiar Link Unidad"><Copy className="h-3.5 w-3.5" /></button>
+                    </div>
+
+                    {/* PIN Específico de Unidad */}
+                    <div className="flex items-center gap-2 px-2 border-r border-stone-300">
+                      <Lock className="h-4 w-4 text-stone-400" />
+                      <span className="font-mono font-bold text-[#8b7355] tracking-widest">{unidad.pin}</span>
+                    </div>
+
+                    {/* Botón de opciones */}
+                    <div className="relative px-1">
+                      <button 
+                        onClick={() => setMenuUnidadAbierto(menuUnidadAbierto === unidad.id ? null : unidad.id)}
+                        className="p-1.5 text-stone-400 hover:text-stone-800 hover:bg-stone-200 rounded-lg transition-colors"
+                      >
+                        <MoreVertical className="h-5 w-5" />
+                      </button>
+
+                      {menuUnidadAbierto === unidad.id && (
+                        <>
+                          <div className="fixed inset-0 z-40" onClick={() => setMenuUnidadAbierto(null)}></div>
+                          <div className="absolute top-10 right-0 w-44 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 z-50 overflow-hidden">
+                            <button onClick={() => setMenuUnidadAbierto(null)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-100 flex items-center gap-2">
+                              <Pencil className="h-4 w-4" /> Editar Nombre
+                            </button>
+                            <div className="h-px bg-stone-200 my-1"></div>
+                            <button onClick={() => handleEliminarUnidad(unidad.id)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2">
+                              <Trash2 className="h-4 w-4" /> Eliminar Unidad
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {unidades.length === 0 && (
+              <div className="text-center py-12">
+                <div className="bg-white/40 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <FolderOpen className="h-8 w-8 text-stone-400" />
+                </div>
+                <p className="text-stone-600 font-medium">Aún no has creado unidades para este ramo.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* MODAL: Nueva Unidad */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#fcf9f2] rounded-3xl p-8 max-w-md w-full shadow-2xl border border-[#e8dcc4] relative animate-in fade-in zoom-in-95 duration-200">
+            <button onClick={() => setIsModalOpen(false)} className="absolute top-6 right-6 text-stone-400 hover:text-stone-700 transition-colors">
+              <X className="h-6 w-6" />
+            </button>
+            <h2 className="text-2xl font-bold text-stone-800 mb-6 flex items-center gap-2">
+              <FolderOpen className="h-6 w-6 text-[#8b7355]" /> Crear Nueva Unidad
+            </h2>
+            <form onSubmit={handleCrearUnidad} className="space-y-5">
+              <div>
+                <label className="block text-sm font-bold text-stone-700 mb-2">Nombre de la Unidad</label>
+                <input type="text" required value={nuevoTitulo} onChange={(e) => setNuevoTitulo(e.target.value)} placeholder="Ej: Unidad 3: Fracciones" className="w-full px-4 py-3 rounded-xl border border-stone-300 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#8b7355] focus:border-transparent transition-all"/>
+              </div>
+              <p className="text-xs text-stone-500 font-medium">El Link y PIN de seguridad se generarán automáticamente.</p>
+              <div className="flex gap-4 pt-4 border-t border-stone-200">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 px-4 py-3 rounded-xl font-bold text-stone-600 bg-stone-200 hover:bg-stone-300 transition-colors">Cancelar</button>
+                <button type="submit" className="flex-1 px-4 py-3 rounded-xl font-bold text-white bg-[#8b7355] hover:bg-[#766248] shadow-md transition-colors">Crear Unidad</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

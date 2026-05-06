@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, Mail, ArrowLeft, LogIn } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
 
@@ -7,9 +7,13 @@ export default function LoginProfesor() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
+  const navigate = useNavigate();
+  
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     console.log('Intentando iniciar sesión con:', email);
+    // Simulamos que el login fue exitoso y lo enviamos al dashboard
+    navigate('/dashboard-profesor');
   };
 
   return (
