@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeyRound, ArrowLeft, GraduationCap, IdCard, AlertCircle } from 'lucide-react';
+import { KeyRound, ArrowLeft, GraduationCap, IdCard, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
 import { supabase } from '../lib/supabase';
 
@@ -10,6 +10,7 @@ export default function LoginAlumno() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
+  const [mostrarPassword, setMostrarPassword] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,7 +35,7 @@ export default function LoginAlumno() {
       localStorage.setItem('alumnoActivo', JSON.stringify(alumno));
       
       // 3. Y lo dejamos pasar al Dashboard
-      navigate('/dashboard-alumno');
+      navigate('/perfil');
 
     } catch (err: any) {
       setError(err.message);
@@ -118,14 +119,21 @@ export default function LoginAlumno() {
                 </div>
                 <input
                   id="password"
-                  type="password"
+                  type={mostrarPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={cargando}
-                  className="block w-full pl-10 pr-3 py-2.5 border border-stone-300 rounded-xl bg-white/50 text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#8b7355]/50 focus:border-[#8b7355] transition-all"
+                  className="block w-full pl-10 pr-12 py-2.5 border border-stone-300 rounded-xl bg-white/50 text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#8b7355]/50 focus:border-[#8b7355] transition-all"
                   placeholder="••••••••"
                 />
+                <button
+                  type="button"
+                  onClick={() => setMostrarPassword(!mostrarPassword)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-[#8b7355] transition-colors"
+                >
+                  {mostrarPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
               </div>
             </div>
 

@@ -15,12 +15,12 @@ export default function DetalleRamoAlumno() {
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
-    // Validar sesión del alumno
     const alumnoGuardado = localStorage.getItem('alumnoActivo');
     if (!alumnoGuardado) {
       navigate('/acceso-alumno');
       return;
     }
+    const alumnoData = JSON.parse(alumnoGuardado);
 
     const fetchDatosRamo = async () => {
       try {
@@ -33,7 +33,7 @@ export default function DetalleRamoAlumno() {
           
         if (ramoData) setNombreRamo(ramoData.nombre);
 
-        // 2. Traemos las Unidades de este ramo
+        // 2. Traemos las Unidades
         const { data: unidadesData, error } = await supabase
           .from('unidades')
           .select('*')
@@ -42,28 +42,72 @@ export default function DetalleRamoAlumno() {
 
         if (error) throw error;
 
-        // 3. Traemos TODOS los materiales para armar el resumen (los globitos de colores)
+        // Si no hay unidades, salimos temprano
+        if (!unidadesData || unidadesData.length === 0) {
+          setUnidades([]);
+          setCargando(false);
+          return;
+        }
+
+        const idsUnidades = unidadesData.map(u => u.id);
+
+        // 3. Traemos TODOS los materiales de estas unidades
         const { data: materialesData } = await supabase
           .from('materiales')
-          .select('unidad_id, categoria, tipo');
+          .select('id, unidad_id, categoria, tipo')
+          .in('unidad_id', idsUnidades);
 
-        // 4. Mapeamos las unidades con sus contadores reales
-        const unidadesConResumen = (unidadesData || []).map(u => {
-          const mats = (materialesData || []).filter(m => m.unidad_id === u.id);
+        // 4. Traemos TODOS los materiales que ESTE alumno ya vio
+        const { data: progresoData } = await supabase
+          .from('progreso_alumnos')
+          .select('material_id')
+          .eq('alumno_id', alumnoData.id);
+
+        const idsVistos = (progresoData || []).map(p => p.material_id);
+
+        // Variables para calcular el círculo gigante general
+        let totalMaterialesRamo = 0;
+        let totalVistosRamo = 0;
+
+        // 5. Calculamos los porcentajes unidad por unidad
+        const unidadesConResumen = unidadesData.map(u => {
+          const matsUnidad = (materialesData || []).filter(m => m.unidad_id === u.id);
           
-          // Contamos según las categorías que configuramos antes
-          const pdfs = mats.filter(m => m.categoria === 'guia' || m.categoria === 'presentacion' || m.categoria === 'pdf').length;
-          const videos = mats.filter(m => m.categoria === 'video' || m.categoria === 'youtube').length;
-          const pruebas = mats.filter(m => m.categoria === 'prueba').length;
+          // Clasificamos para los iconos
+          const pdfs = matsUnidad.filter(m => m.categoria === 'guia' || m.categoria === 'presentacion' || m.categoria === 'pdf').length;
+          const videos = matsUnidad.filter(m => m.categoria === 'video' || m.categoria === 'youtube').length;
+          const pruebas = matsUnidad.filter(m => m.categoria === 'prueba' || m.tipo?.toLowerCase().includes('prueba')).length;
+
+          // MATEMÁTICA DEL PROGRESO
+          const totalArchivos = matsUnidad.length;
+          const vistosArchivos = matsUnidad.filter(m => idsVistos.includes(m.id)).length;
+
+          totalMaterialesRamo += totalArchivos;
+          totalVistosRamo += vistosArchivos;
+
+          let porcentaje = 0;
+          let estado = 'en_curso';
+
+          if (totalArchivos > 0) {
+            porcentaje = Math.round((vistosArchivos / totalArchivos) * 100);
+            if (porcentaje === 100) estado = 'completado';
+          }
 
           return {
             id: u.id,
             titulo: u.titulo,
-            estado: 'en_curso', // Por ahora todas en curso hasta tener tabla de progreso
-            progreso: 0,
+            estado: estado, 
+            progreso: porcentaje,
             resumen: { pdfs, videos, pruebas }
           };
         });
+
+        // Calculamos el círculo general de arriba
+        if (totalMaterialesRamo > 0) {
+          setProgresoGeneral(Math.round((totalVistosRamo / totalMaterialesRamo) * 100));
+        } else {
+          setProgresoGeneral(0);
+        }
 
         setUnidades(unidadesConResumen);
       } catch (error) {
@@ -84,7 +128,7 @@ export default function DetalleRamoAlumno() {
         
         {/* Header Superior */}
         <header className="bg-white/5 backdrop-blur-sm border-b border-white/10 px-8 py-5 flex items-center gap-4 sticky top-0 z-20">
-          <Link to="/dashboard-alumno" className="bg-white/10 p-2 rounded-xl text-white hover:bg-white/20 transition-colors">
+          <Link to="/ramos-alumno" className="bg-white/10 p-2 rounded-xl text-white hover:bg-white/20 transition-colors">
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div>
@@ -103,14 +147,27 @@ export default function DetalleRamoAlumno() {
             <div className="relative w-24 h-24 flex items-center justify-center shrink-0">
               <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
                 <path className="text-stone-300" strokeWidth="3" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                <path className="text-[#8b7355]" strokeWidth="3" strokeDasharray={`${progresoGeneral}, 100`} stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                <path 
+                  className="text-[#8b7355] transition-all duration-1000 ease-out" 
+                  strokeWidth="3" 
+                  strokeDasharray={`${progresoGeneral}, 100`} 
+                  stroke="currentColor" 
+                  fill="none" 
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" 
+                />
               </svg>
               <span className="absolute text-xl font-bold text-stone-800">{progresoGeneral}%</span>
             </div>
             
             <div className="text-center md:text-left flex-1">
               <h2 className="text-2xl font-bold text-stone-800 mb-2">Tu progreso en este ramo</h2>
-              <p className="text-stone-600 font-medium">¡Sigue así! Estás avanzando en el contenido. Revisa las unidades disponibles para continuar estudiando.</p>
+              <p className="text-stone-600 font-medium">
+                {progresoGeneral === 100 
+                  ? "¡Felicidades! Has completado todo el material de este ramo." 
+                  : progresoGeneral > 50 
+                    ? "¡Vas por la mitad! Sigue así, estás avanzando súper rápido."
+                    : "Estás comenzando. Revisa las unidades disponibles para avanzar."}
+              </p>
             </div>
           </div>
 
@@ -118,7 +175,7 @@ export default function DetalleRamoAlumno() {
 
           {/* Lista de Unidades */}
           {cargando ? (
-            <p className="text-stone-400 text-center py-10 animate-pulse font-medium">Cargando unidades...</p>
+            <p className="text-stone-400 text-center py-10 animate-pulse font-medium">Calculando tu progreso...</p>
           ) : unidades.length === 0 ? (
             <div className="bg-[#e8dccb]/50 border border-dashed border-[#8b7355]/30 rounded-3xl p-10 text-center">
               <FolderOpen className="h-12 w-12 text-[#8b7355]/50 mx-auto mb-4" />
@@ -182,7 +239,7 @@ export default function DetalleRamoAlumno() {
                         {isBloqueado ? (
                           <div className="text-right">
                             <span className="text-xs font-bold text-stone-500 uppercase tracking-wider bg-stone-700/50 px-3 py-1.5 rounded-lg">
-                              Bloqueado por el profesor
+                              Aún sin contenido
                             </span>
                           </div>
                         ) : (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeyRound, Mail, ArrowLeft, LogIn } from 'lucide-react';
+import { KeyRound, Mail, ArrowLeft, LogIn, Eye, EyeOff } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
 import { supabase } from '../lib/supabase'; // <-- Importamos nuestra conexión
 
@@ -8,7 +8,7 @@ export default function LoginProfesor() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [cargando, setCargando] = useState(false); // <-- Estado para el botón de carga
-
+  const [mostrarPassword, setMostrarPassword] = useState(false);
   const navigate = useNavigate();
   
   const handleSubmit = async (e: React.FormEvent) => {
@@ -27,7 +27,7 @@ export default function LoginProfesor() {
         alert("Error de acceso: " + error.message);
       } else {
         // Si el login es exitoso, viajamos al dashboard
-        navigate('/dashboard-profesor');
+        navigate('/perfil');
       }
     } catch (error) {
       console.error("Error de conexión:", error);
@@ -103,13 +103,21 @@ export default function LoginProfesor() {
                 </div>
                 <input
                   id="password"
-                  type="password"
+                  type={mostrarPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-2.5 border border-stone-300 rounded-xl bg-white/50 text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#8b7355]/50 focus:border-[#8b7355] transition-all"
+                  disabled={cargando}
+                  className="block w-full pl-10 pr-12 py-2.5 border border-stone-300 rounded-xl bg-white/50 text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#8b7355]/50 focus:border-[#8b7355] transition-all"
                   placeholder="••••••••"
                 />
+                <button
+                  type="button"
+                  onClick={() => setMostrarPassword(!mostrarPassword)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-[#8b7355] transition-colors"
+                >
+                  {mostrarPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
               </div>
             </div>
 

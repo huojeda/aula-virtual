@@ -128,7 +128,7 @@ export default function DetalleRamo() {
       <div className="z-10 w-full h-screen flex flex-col overflow-y-auto">
         <header className="bg-white/5 backdrop-blur-sm border-b border-white/10 px-8 py-5 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-4">
-            <Link to="/dashboard-profesor" className="bg-white/10 p-2 rounded-xl text-white hover:bg-white/20 transition-colors"><ArrowLeft className="h-5 w-5" /></Link>
+            <Link to="/ramos-profesor" className="bg-white/10 p-2 rounded-xl text-white hover:bg-white/20 transition-colors"><ArrowLeft className="h-5 w-5" /></Link>
             <div>
               <h1 className="text-2xl font-bold text-[#fcf9f2] flex items-center gap-3"><BookOpen className="h-6 w-6 text-[#8b7355]" /> {nombreRamo}</h1>
               <p className="text-sm text-stone-400 mt-1">ID del Curso: #{id}</p>

@@ -1,9 +1,13 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
+import LayoutPrincipal from './pages/LayoutPrincipal';
+
 import Home from './pages/Home';
 
+import Perfil from './pages/Perfil';
+
 import LoginProfesor from './pages/LoginProfesor';
-import DashboardProfesor from './pages/DashboardProfesor';
+import RamosProfesor from './pages/RamosProfesor';
 import DetalleRamo from './pages/DetalleRamo';
 import GestionAlumnos from './pages/GestionAlumnos';
 import DetalleUnidad from './pages/DetalleUnidad';
@@ -11,10 +15,9 @@ import CreadorPrueba from './pages/CreadorPrueba';
 import ResultadosPrueba from './pages/ResultadosPrueba';
 
 import LoginAlumno from './pages/LoginAlumno';
-import DashboardAlumno from './pages/DashboardAlumno';
+import RamosAlumno from './pages/RamosAlumno';
 import DetalleRamoAlumno from './pages/DetalleRamoAlumno';
 import DetalleUnidadAlumno from './pages/DetalleUnidadAlumno';
-import CalendarioAlumno from './pages/CalendarioAlumno';
 
 import ClaseCompartida from './pages/ClaseCompartida';
 import RamoCompartido from './pages/RamoCompartido'; 
@@ -27,28 +30,46 @@ function App() {
     <BrowserRouter>
       <Routes>
 
+        {/* =========================================
+            RUTAS LIBRES (Sin barra lateral)
+            Login, Landing, Detalles que necesitan pantalla completa
+        ========================================= */}
         <Route path="/" element={<Home />} />
 
         <Route path="/login-profesor" element={<LoginProfesor />} />
-        <Route path="/dashboard-profesor" element={<DashboardProfesor />} />
+        <Route path="/acceso-alumno" element={<LoginAlumno />} />
+        <Route path="/ingresar-pin" element={<ClaseCompartida />} />
+
         <Route path="/ramo/:id" element={<DetalleRamo />} />
         <Route path="/unidad/:id" element={<DetalleUnidad />} />
         <Route path="/unidad/:id/crear-prueba" element={<CreadorPrueba />} />
-        <Route path="/alumnos-profesor" element={<GestionAlumnos />} />
         <Route path="/resultados-prueba/:id" element={<ResultadosPrueba />} />
 
-        <Route path="/acceso-alumno" element={<LoginAlumno />} />
-        <Route path="/dashboard-alumno" element={<DashboardAlumno />} />
         <Route path="/alumno/ramo/:id" element={<DetalleRamoAlumno />} />
         <Route path="/alumno/unidad/:id" element={<DetalleUnidadAlumno />} />
-        <Route path="/calendario-alumno" element={<CalendarioAlumno />} />
-        
 
-        <Route path="/ingresar-pin" element={<ClaseCompartida />} />
-        <Route path="/compartido/ramo/:id" element={<RamoCompartido/>} />
+        <Route path="/compartido/ramo/:id" element={<RamoCompartido />} />
         <Route path="/compartido/unidad/:id" element={<UnidadCompartida />} />
-        
-        <Route path="/configuracion" element={<Configuracion />} />
+
+
+        {/* =========================================
+            RUTAS DEL LAYOUT PRINCIPAL 
+            (Llevan el menú lateral y la barra superior automáticamente)
+        ========================================= */}
+        <Route element={<LayoutPrincipal />}>
+          
+          {/* Rutas del Profesor */}
+          <Route path="/alumnos-profesor" element={<GestionAlumnos />} />
+          <Route path="/ramos-profesor" element={<RamosProfesor />} />
+          
+          {/* Rutas del Alumno */}
+          <Route path="/ramos-alumno" element={<RamosAlumno />} />
+          
+          {/* Rutas Compartidas */}
+          <Route path="/perfil" element={<Perfil />} />
+          <Route path="/configuracion" element={<Configuracion />} />
+
+        </Route>
 
       </Routes>
     </BrowserRouter>

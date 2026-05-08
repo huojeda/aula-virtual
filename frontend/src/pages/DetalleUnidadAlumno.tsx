@@ -11,6 +11,7 @@ export default function DetalleUnidadAlumno() {
   const { id } = useParams();
   const navigate = useNavigate();
   
+  const [alumnoActual, setAlumnoActual] = useState<any>(null);
   const [nombreUnidad, setNombreUnidad] = useState("Cargando...");
   const [nombreRamo, setNombreRamo] = useState("Material de Estudio");
   const [materiales, setMateriales] = useState<any[]>([]);
@@ -27,6 +28,8 @@ export default function DetalleUnidadAlumno() {
       navigate('/acceso-alumno');
       return;
     }
+    const alumnoData = JSON.parse(alumnoGuardado);
+    setAlumnoActual(alumnoData);
 
     const fetchDatosUnidad = async () => {
       try {
@@ -52,10 +55,21 @@ export default function DetalleUnidadAlumno() {
 
         if (error) throw error;
 
-        // Le añadimos completado en false (Estado local por ahora)
+        // 3. Traer el Progreso real del alumno en esta unidad
+        const { data: progresoData, error: errorProg } = await supabase
+          .from('progreso_alumnos')
+          .select('material_id')
+          .eq('alumno_id', alumnoData.id);
+
+        if (errorProg) throw errorProg;
+
+        // Hacemos un array solo con los IDs de los materiales completados
+        const idsCompletados = (progresoData || []).map(p => p.material_id);
+
+        // 4. Cruzamos la información
         const materialesMapeados = (materialesData || []).map(m => ({
           ...m,
-          completado: false
+          completado: idsCompletados.includes(m.id) // Leemos desde la DB
         }));
 
         setMateriales(materialesMapeados);
@@ -85,15 +99,41 @@ export default function DetalleUnidadAlumno() {
     setVisorAbierto(true);
   };
 
-  const toggleCompletado = (e: React.MouseEvent, idMaterial: number) => {
+  const toggleCompletado = async (e: React.MouseEvent, idMaterial: number) => {
     e.stopPropagation(); 
-    setMateriales(materiales.map(m => m.id === idMaterial ? { ...m, completado: !m.completado } : m));
+    
+    const material = materiales.find(m => m.id === idMaterial);
+    if (!material) return;
+
+    const nuevoEstado = !material.completado;
+
+    // 1. Actualización visual rápida (Optimista)
+    setMateriales(materiales.map(m => m.id === idMaterial ? { ...m, completado: nuevoEstado } : m));
+
+    // 2. Guardar en Supabase
+    try {
+      if (nuevoEstado) {
+        await supabase.from('progreso_alumnos').insert([{
+          alumno_id: alumnoActual.id,
+          material_id: idMaterial
+        }]);
+      } else {
+        await supabase.from('progreso_alumnos')
+          .delete()
+          .match({ alumno_id: alumnoActual.id, material_id: idMaterial });
+      }
+    } catch (error) {
+      console.error("Error actualizando progreso:", error);
+      // Revertir si falla
+      setMateriales(materiales.map(m => m.id === idMaterial ? { ...m, completado: material.completado } : m));
+    }
   };
 
   const renderSeccion = (tituloSeccion: string, categoriaAbuscar: string, Icono: any, colorClase: string) => {
-    const itemsFiltrados = materiales.filter(m => 
-      m.categoria === categoriaAbuscar || m.tipo?.toLowerCase().includes(categoriaAbuscar)
-    );
+    
+    // SOLUCIÓN: Ahora buscamos EXCLUSIVAMENTE por la categoría oficial, 
+    // ignorando el formato interno del archivo para evitar duplicados.
+    const itemsFiltrados = materiales.filter(m => m.categoria === categoriaAbuscar);
     
     if (itemsFiltrados.length === 0) return null;
 
