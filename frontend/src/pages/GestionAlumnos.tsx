@@ -61,16 +61,26 @@ export default function GestionAlumnos() {
     fetchAlumnos();
   }, []);
 
-  // 2. CREAR ALUMNO NUEVO
+  // 2. CREAR ALUMNO NUEVO CON CONTRASEÑA POR DEFECTO
   const handleAgregarAlumno = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return alert("Sesión no encontrada");
 
+      // LOGICA DE CONTRASEÑA: Sacamos solo los números del RUT y tomamos los primeros 4
+      const numerosRut = nuevoRut.replace(/\D/g, '');
+      const passwordPorDefecto = numerosRut.substring(0, 4) || '1234';
+
       const { data, error } = await supabase
         .from('alumnos')
-        .insert([{ nombre: nuevoNombre, rut: nuevoRut, email: nuevoEmail, profesor_id: user.id }])
+        .insert([{ 
+          nombre: nuevoNombre, 
+          rut: nuevoRut, 
+          email: nuevoEmail, 
+          profesor_id: user.id,
+          password: passwordPorDefecto // ¡Guardamos la contraseña!
+        }])
         .select();
 
       if (error) throw error;
@@ -81,6 +91,9 @@ export default function GestionAlumnos() {
         setNuevoNombre('');
         setNuevoRut('');
         setNuevoEmail('');
+
+        // Le avisamos al profesor cuál es la contraseña
+        alert(`¡Alumno agregado exitosamente!\n\n🔑 La contraseña temporal de ${nuevoNombre} es: ${passwordPorDefecto}\n\nPor favor, entrégale su RUT y esta contraseña para que inicie sesión.`);
       }
     } catch (error: any) {
       alert("Error al agregar alumno: " + error.message);
@@ -334,7 +347,15 @@ export default function GestionAlumnos() {
                 <label className="block text-sm font-bold text-stone-700 mb-1.5">Correo Electrónico</label>
                 <input type="email" required value={nuevoEmail} onChange={(e) => setNuevoEmail(e.target.value)} placeholder="Ej: alumno@colegio.cl" className="w-full px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#8b7355] transition-all" />
               </div>
-              <div className="flex gap-4 pt-5 border-t border-stone-200 mt-2">
+
+              {/* Mensaje Informativo de Contraseña */}
+              <div className="bg-blue-50/50 p-3 rounded-xl border border-blue-100 mt-2">
+                <p className="text-xs text-stone-600 font-medium">
+                  <span className="font-bold text-[#8b7355]">Nota:</span> La contraseña inicial del alumno serán los primeros 4 números de su RUT. Se generará automáticamente.
+                </p>
+              </div>
+
+              <div className="flex gap-4 pt-4 border-t border-stone-200 mt-2">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 px-4 py-3 rounded-xl font-bold text-stone-600 bg-stone-200 hover:bg-stone-300 transition-colors">Cancelar</button>
                 <button type="submit" className="flex-1 px-4 py-3 rounded-xl font-bold text-white bg-[#8b7355] hover:bg-[#766248] shadow-md transition-colors">Guardar Alumno</button>
               </div>

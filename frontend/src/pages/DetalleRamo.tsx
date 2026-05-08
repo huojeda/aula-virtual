@@ -13,28 +13,33 @@ export default function DetalleRamo() {
   
   const [unidades, setUnidades] = useState<any[]>([]);
   const [nombreRamo, setNombreRamo] = useState('Cargando...');
+  
+  // 1. NUEVO ESTADO PARA GUARDAR EL PIN REAL DEL RAMO
+  const [pinRamo, setPinRamo] = useState('----');
   const [cargando, setCargando] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [nuevoTitulo, setNuevoTitulo] = useState('');
   const [menuUnidadAbierto, setMenuUnidadAbierto] = useState<number | null>(null);
 
-  const pinRamo = "2024";
-  const linkRamo = "aulavirtual.cl/r/mate-1";
+  // 2. DETECTAMOS EL DOMINIO ACTUAL AUTOMÁTICAMENTE
+  const dominioActual = window.location.host; // ej: mateyfisicaenfacil.cl
 
   const fetchDatosRamo = async () => {
     setCargando(true);
     try {
-      const { data: ramoData } = await supabase.from('ramos').select('nombre').eq('id', id).single();
-      if (ramoData) setNombreRamo(ramoData.nombre);
+      // 3. PEDIMOS EL PIN A SUPABASE JUNTO CON EL NOMBRE
+      const { data: ramoData } = await supabase.from('ramos').select('nombre, pin').eq('id', id).single();
+      if (ramoData) {
+        setNombreRamo(ramoData.nombre);
+        setPinRamo(ramoData.pin || '----'); // Guardamos el PIN
+      }
 
       const { data: unidadesData, error } = await supabase.from('unidades').select('*').eq('ramo_id', id).order('creado_at', { ascending: true });
       if (error) throw error;
       
-      // 1. Buscamos todos los materiales para contar
       const { data: materialesData } = await supabase.from('materiales').select('unidad_id');
 
-      // 2. Le asignamos a cada unidad su conteo real de archivos
       const unidadesConConteo = (unidadesData || []).map(u => {
          const cantArchivos = (materialesData || []).filter(m => m.unidad_id === u.id).length;
          return { ...u, cantidadArchivos: cantArchivos };
@@ -52,14 +57,26 @@ export default function DetalleRamo() {
     fetchDatosRamo();
   }, [id]);
 
+  // 4. FUNCIÓN PARA COPIAR AL PORTAPAPELES
+  const copiarLink = async (pinParaCopiar: string, nombreItem: string) => {
+    try {
+      const urlAcceso = `${window.location.origin}/ingresar-pin`;
+      const textoACopiar = `¡Hola! Ingresa a "${nombreItem}" aquí: ${urlAcceso}\nTu PIN de acceso es: ${pinParaCopiar}`;
+      
+      await navigator.clipboard.writeText(textoACopiar);
+      alert(`¡Link y PIN de "${nombreItem}" copiados al portapapeles!`);
+    } catch (err) {
+      console.error('Error al copiar:', err);
+    }
+  };
+
   const handleCrearUnidad = async (e: React.FormEvent) => {
     e.preventDefault();
-    const pinAleatorio = Math.floor(1000 + Math.random() * 9000).toString();
+    const pinAleatorio = Math.random().toString(36).substring(2, 6).toUpperCase();
     try {
       const { data, error } = await supabase.from('unidades').insert([{ titulo: nuevoTitulo, ramo_id: id, pin: pinAleatorio }]).select();
       if (error) throw error;
       
-      // Mantenemos la estructura de archivos en 0 para la vista
       const nuevaUnidad = { ...data[0], cantidadArchivos: 0 };
       setUnidades([...unidades, nuevaUnidad]);
       
@@ -70,7 +87,6 @@ export default function DetalleRamo() {
     }
   };
 
-  // Función para EDITAR la unidad
   const handleEditarUnidad = async (unidadId: any, tituloActual: string) => {
     const nuevoTitulo = window.prompt("Ingresa el nuevo nombre de la unidad:", tituloActual);
     
@@ -89,7 +105,6 @@ export default function DetalleRamo() {
     setMenuUnidadAbierto(null);
   };
 
-  // Función para ELIMINAR la unidad
   const handleEliminarUnidad = async (unidadId: any) => {
     if (!window.confirm("¿Estás seguro de eliminar esta unidad? Se borrarán todos sus archivos.")) {
       setMenuUnidadAbierto(null);
@@ -130,8 +145,10 @@ export default function DetalleRamo() {
             </div>
             <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
               <div className="bg-white/80 px-4 py-2.5 rounded-xl border border-[#e8dcc4] flex items-center justify-between gap-4 shadow-sm flex-1 md:flex-none">
-                <span className="font-mono text-sm text-stone-600 truncate max-w-[200px]">{linkRamo}</span>
-                <button className="text-stone-400 hover:text-[#8b7355]" title="Copiar Link"><Copy className="h-4 w-4" /></button>
+                <span className="font-mono text-sm text-stone-600 truncate max-w-[200px]">{dominioActual}/ingresar-pin</span>
+                
+                {/* 5. BOTÓN DE COPIAR DEL RAMO */}
+                <button onClick={() => copiarLink(pinRamo, nombreRamo)} className="text-stone-400 hover:text-[#8b7355]" title="Copiar Link"><Copy className="h-4 w-4" /></button>
               </div>
               <div className="bg-white/80 px-4 py-2.5 rounded-xl border border-[#e8dcc4] flex items-center justify-between gap-4 shadow-sm flex-1 md:flex-none">
                 <div className="flex items-center gap-2"><Lock className="h-4 w-4 text-stone-400" /><span className="text-xs font-bold text-stone-500 uppercase">PIN:</span></div>
@@ -161,8 +178,10 @@ export default function DetalleRamo() {
                     <div className="flex items-center gap-4 bg-white/50 p-2 rounded-xl border border-stone-200" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-2 px-3 border-r border-stone-300">
                         <LinkIcon className="h-4 w-4 text-stone-400" />
-                        <span className="text-xs font-mono text-stone-600 truncate w-24">aulavirtual.cl/u/{unidad.pin}</span>
-                        <button className="text-stone-400 hover:text-[#8b7355]" title="Copiar Link Unidad"><Copy className="h-3.5 w-3.5" /></button>
+                        <span className="text-xs font-mono text-stone-600 truncate w-24">{dominioActual}/ingresar-pin</span>
+                        
+                        {/* 6. BOTÓN DE COPIAR DE LA UNIDAD */}
+                        <button onClick={(e) => { e.stopPropagation(); copiarLink(unidad.pin, unidad.titulo); }} className="text-stone-400 hover:text-[#8b7355]" title="Copiar Link Unidad"><Copy className="h-3.5 w-3.5" /></button>
                       </div>
                       <div className="flex items-center gap-2 px-2 border-r border-stone-300">
                         <Lock className="h-4 w-4 text-stone-400" />

@@ -18,7 +18,8 @@ export default function DetalleUnidad() {
   const [cargando, setCargando] = useState(true);
   const [subiendo, setSubiendo] = useState(false);
 
-  const linkUnidad = `aulavirtual.cl/u/${pinUnidad}`;
+  const dominioActual = window.location.host;
+  const linkUnidadVisible = `${dominioActual}/ingresar-pin`;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [nuevoTitulo, setNuevoTitulo] = useState('');
@@ -28,9 +29,7 @@ export default function DetalleUnidad() {
   const [archivoFisico, setArchivoFisico] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  // NUEVO ESTADO: Para detectar cuando un archivo pasa por encima
   const [arrastrando, setArrastrando] = useState(false);
-
   const [menuArchivoAbierto, setMenuArchivoAbierto] = useState<number | null>(null);
 
   const fetchDatosUnidad = async () => {
@@ -60,6 +59,19 @@ export default function DetalleUnidad() {
   useEffect(() => {
     fetchDatosUnidad();
   }, [id]);
+
+  // FUNCIÓN PARA COPIAR AL PORTAPAPELES
+  const copiarLink = async () => {
+    try {
+      const urlAcceso = `${window.location.origin}/ingresar-pin`;
+      const textoACopiar = `¡Hola! Ingresa a "${nombreUnidad}" aquí: ${urlAcceso}\nTu PIN de acceso es: ${pinUnidad}`;
+      
+      await navigator.clipboard.writeText(textoACopiar);
+      alert(`¡Link y PIN copiados al portapapeles!`);
+    } catch (err) {
+      console.error('Error al copiar:', err);
+    }
+  };
 
   const handleAgregarMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,7 +164,6 @@ export default function DetalleUnidad() {
     return new Date(fechaDb).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '');
   };
 
-  // EVENTOS PARA ARRASTRAR Y SOLTAR
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     setArrastrando(true);
@@ -207,18 +218,15 @@ export default function DetalleUnidad() {
               
               <div className="flex gap-2 relative">
                 
-                {/* BOTONES DE ACCIÓN PRINCIPAL (Ver Video, Ver Resultados, Descargar) */}
                 {categoriaAbuscar === 'prueba' ? (
-                  // Si es prueba, navegamos a la pantalla de Resultados
                   <button 
-                    onClick={() => navigate(`/resultados-prueba/${archivo.url.split('/').pop()}`)}
+                    onClick={() => navigate(`/resultados-prueba/${archivo.url?.split('/').pop() || archivo.id}`)}
                     className="p-2.5 text-emerald-600 hover:text-emerald-700 bg-emerald-100 hover:bg-emerald-200 rounded-xl transition-colors inline-flex" 
                     title="Ver Resultados"
                   >
                     <ListChecks className="h-5 w-5" />
                   </button>
                 ) : (
-                  // Si NO es prueba, es un link o un archivo descargable
                   <a 
                     href={archivo.url} 
                     target="_blank" 
@@ -230,7 +238,6 @@ export default function DetalleUnidad() {
                   </a>
                 )}
                 
-                {/* Botón de opciones (3 puntitos) */}
                 <button onClick={() => setMenuArchivoAbierto(menuArchivoAbierto === archivo.id ? null : archivo.id)} className="p-2.5 text-stone-400 hover:text-stone-800 hover:bg-stone-200 rounded-xl transition-colors">
                   <MoreVertical className="h-5 w-5" />
                 </button>
@@ -296,8 +303,10 @@ export default function DetalleUnidad() {
             </div>
             <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
               <div className="bg-white/80 px-4 py-2.5 rounded-xl border border-[#e8dcc4] flex items-center justify-between gap-4 shadow-sm flex-1 md:flex-none">
-                <span className="font-mono text-sm text-stone-600 truncate max-w-[200px]">{linkUnidad}</span>
-                <button className="text-stone-400 hover:text-[#8b7355] transition-colors"><Copy className="h-4 w-4" /></button>
+                <span className="font-mono text-sm text-stone-600 truncate max-w-[200px]">{linkUnidadVisible}</span>
+                <button onClick={copiarLink} className="text-stone-400 hover:text-[#8b7355] transition-colors" title="Copiar Link y PIN">
+                  <Copy className="h-4 w-4" />
+                </button>
               </div>
               <div className="bg-white/80 px-4 py-2.5 rounded-xl border border-[#e8dcc4] flex items-center justify-between gap-4 shadow-sm flex-1 md:flex-none">
                 <div className="flex items-center gap-2"><Lock className="h-4 w-4 text-stone-400" /><span className="text-xs font-bold text-stone-500 uppercase">PIN:</span></div>
@@ -383,7 +392,6 @@ export default function DetalleUnidad() {
                     }}
                   />
                   
-                  {/* CAJA CON ARRASTRAR Y SOLTAR ACTIVADO */}
                   <div 
                     onClick={() => !subiendo && fileInputRef.current?.click()}
                     onDragOver={handleDragOver}

@@ -7,13 +7,17 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import fondoImg from '../assets/Fondo.png';
 
+// 1. FUNCIÓN GENERADORA DE PIN
+const generarPinAleatorio = () => {
+  return Math.random().toString(36).substring(2, 6).toUpperCase();
+};
+
 export default function DashboardProfesor() {
   const navigate = useNavigate();
 
   const [ramos, setRamos] = useState<any[]>([]);
   const [cargando, setCargando] = useState(true);
   
-  // ESTADO PARA LOS DATOS REALES DEL PROFESOR
   const [datosProfe, setDatosProfe] = useState({ 
     nombre: 'Profesor', 
     email: 'cargando...', 
@@ -24,12 +28,10 @@ export default function DashboardProfesor() {
   const [nuevoNombreRamo, setNuevoNombreRamo] = useState('');
   const [menuAbiertoId, setMenuAbiertoId] = useState<number | null>(null);
 
-  // 1. CARGAR DATOS DEL PROFESOR DESDE LA SESIÓN
   const fetchDatosUsuario = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        // Obtenemos el nombre del metadata (si existe) o lo sacamos del correo
         const nombreReal = user.user_metadata?.nombre || user.email?.split('@')[0] || 'Profesor';
         const inicialesReales = nombreReal.substring(0, 2).toUpperCase();
         
@@ -44,7 +46,6 @@ export default function DashboardProfesor() {
     }
   };
 
-  // 2. CARGAR RAMOS Y SUS CONTADORES REALES
   const fetchRamos = async () => {
     setCargando(true);
     try {
@@ -55,11 +56,9 @@ export default function DashboardProfesor() {
 
       if (error) throw error;
 
-      // Buscamos todas las unidades y matrículas para contar
       const { data: unidadesData } = await supabase.from('unidades').select('ramo_id');
       const { data: alumnosRamosData } = await supabase.from('alumnos_ramos').select('ramo_id');
 
-      // Le asignamos a cada ramo su conteo real
       const ramosConDatos = (ramosData || []).map(r => {
         const cantUnidades = (unidadesData || []).filter(u => u.ramo_id === r.id).length;
         const cantAlumnos = (alumnosRamosData || []).filter(ar => ar.ramo_id === r.id).length;
@@ -74,7 +73,6 @@ export default function DashboardProfesor() {
     }
   };
 
-  // Ejecutamos ambas búsquedas al entrar al Dashboard
   useEffect(() => {
     fetchDatosUsuario();
     fetchRamos();
@@ -86,9 +84,16 @@ export default function DashboardProfesor() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return alert("No se encontró una sesión activa");
 
+      // 2. AHORA SÍ ENVIAMOS EL PIN AL CREAR EL RAMO
+      const nuevoPin = generarPinAleatorio();
+
       const { data, error } = await supabase
         .from('ramos')
-        .insert([{ nombre: nuevoNombreRamo, profesor_id: user.id }])
+        .insert([{ 
+          nombre: nuevoNombreRamo, 
+          profesor_id: user.id,
+          pin: nuevoPin // <-- ¡El toque mágico!
+        }])
         .select();
 
       if (error) throw error;
@@ -136,7 +141,6 @@ export default function DashboardProfesor() {
     setMenuAbiertoId(null);
   };
 
-  // Función para cerrar sesión real
   const handleCerrarSesion = async (e: React.MouseEvent) => {
     e.preventDefault();
     await supabase.auth.signOut();
@@ -160,7 +164,7 @@ export default function DashboardProfesor() {
             <Link to="/alumnos-profesor" className="flex items-center gap-3 px-4 py-3 text-stone-300 hover:bg-white/10 hover:text-white rounded-xl transition-colors font-medium">
               <Users className="h-5 w-5" /> Alumnos
             </Link>
-            <a href="#" className="flex items-center gap-3 px-4 py-3 text-stone-300 hover:bg-white/10 hover:text-white rounded-xl transition-colors font-medium">
+            <a href="/Configuracion" className="flex items-center gap-3 px-4 py-3 text-stone-300 hover:bg-white/10 hover:text-white rounded-xl transition-colors font-medium">
               <Settings className="h-5 w-5" /> Configuración
             </a>
           </nav>
@@ -181,7 +185,6 @@ export default function DashboardProfesor() {
 
           <div className="p-8 max-w-6xl mx-auto w-full">
             
-            {/* TARJETA DE PERFIL CON DATOS REALES */}
             <div className="bg-[#e8dccb]/80 backdrop-blur-md rounded-3xl shadow-xl border border-[#e8dcc4] p-6 mb-10 flex flex-col sm:flex-row items-center gap-6">
               <div className="w-24 h-24 bg-[#8b7355] rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-inner border-4 border-[#fcf9f2]/50 shrink-0 uppercase tracking-wider">
                 {datosProfe.iniciales}

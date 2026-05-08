@@ -1,17 +1,46 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeyRound, ArrowLeft, GraduationCap, IdCard } from 'lucide-react';
+import { KeyRound, ArrowLeft, GraduationCap, IdCard, AlertCircle } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
+import { supabase } from '../lib/supabase';
 
 export default function LoginAlumno() {
   const navigate = useNavigate();
   const [rut, setRut] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Intentando iniciar sesión alumno con RUT:', rut);
-    navigate('/dashboard-alumno');
+    setError('');
+    setCargando(true);
+
+    try {
+      // 1. Vamos a Supabase a buscar al alumno
+      const { data: alumno, error: authError } = await supabase
+        .from('alumnos')
+        .select('*')
+        .eq('rut', rut)
+        .eq('password', password)
+        .single();
+
+      // Si no existe o la contraseña está mal
+      if (authError || !alumno) {
+        throw new Error('RUT o contraseña incorrectos.');
+      }
+
+      // 2. Si todo sale bien, le damos el "Pase VIP" en el navegador
+      localStorage.setItem('alumnoActivo', JSON.stringify(alumno));
+      
+      // 3. Y lo dejamos pasar al Dashboard
+      navigate('/dashboard-alumno');
+
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setCargando(false);
+    }
   };
 
   return (
@@ -47,6 +76,14 @@ export default function LoginAlumno() {
             <p className="text-stone-500 text-sm mt-2">Ingresa tu RUT para ir a tu panel de estudio</p>
           </div>
 
+          {/* Mensaje de Error Visual */}
+          {error && (
+            <div className="mb-6 flex items-start bg-red-50 p-3 rounded-lg border border-red-200">
+              <AlertCircle className="h-5 w-5 text-red-500 mr-2 flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-red-600 text-left">{error}</p>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Input RUT */}
             <div>
@@ -63,8 +100,9 @@ export default function LoginAlumno() {
                   required
                   value={rut}
                   onChange={(e) => setRut(e.target.value)}
+                  disabled={cargando}
                   className="block w-full pl-10 pr-3 py-2.5 border border-stone-300 rounded-xl bg-white/50 text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#8b7355]/50 focus:border-[#8b7355] transition-all"
-                  placeholder="12.345.678-9"
+                  placeholder="Ej: 12345678-9"
                 />
               </div>
             </div>
@@ -84,6 +122,7 @@ export default function LoginAlumno() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  disabled={cargando}
                   className="block w-full pl-10 pr-3 py-2.5 border border-stone-300 rounded-xl bg-white/50 text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#8b7355]/50 focus:border-[#8b7355] transition-all"
                   placeholder="••••••••"
                 />
@@ -93,18 +132,25 @@ export default function LoginAlumno() {
             {/* Botón Submit */}
             <button
               type="submit"
-              className="w-full bg-[#8b7355] hover:bg-[#766248] text-white font-bold py-3 px-4 rounded-xl transition-all shadow-md hover:shadow-lg mt-4 flex justify-center items-center"
+              disabled={cargando}
+              className={`w-full bg-[#8b7355] hover:bg-[#766248] text-white font-bold py-3 px-4 rounded-xl transition-all shadow-md hover:shadow-lg mt-4 flex justify-center items-center ${cargando ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
-              Entrar a mis clases
+              {cargando ? 'Ingresando...' : 'Entrar a mis clases'}
             </button>
           </form>
 
-          {/* Mensaje para Alumnos Eventuales */}
+          {/* Mensaje y Botón para Alumnos Eventuales */}
           <div className="mt-8 pt-6 border-t border-[#e8dcc4] text-center">
-            <p className="text-sm text-stone-500">
-              ¿Tienes un link público de una clase? <br />
-              <span className="font-semibold text-stone-700">Pídele el enlace directo a tu profesor.</span>
+            <p className="text-sm text-stone-500 mb-4">
+              ¿Eres un alumno invitado o esporádico?
             </p>
+            <Link 
+              to="/ingresar-pin" 
+              className="inline-flex items-center justify-center w-full bg-white hover:bg-stone-50 text-[#8b7355] font-bold py-3 px-4 rounded-xl transition-all shadow-sm border border-[#e8dcc4] hover:shadow group"
+            >
+              <KeyRound className="h-5 w-5 mr-2 text-[#8b7355] group-hover:scale-110 transition-transform" />
+              Tengo un PIN de acceso
+            </Link>
           </div>
 
         </div>

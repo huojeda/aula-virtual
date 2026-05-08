@@ -17,8 +17,10 @@ import DetalleUnidadAlumno from './pages/DetalleUnidadAlumno';
 import CalendarioAlumno from './pages/CalendarioAlumno';
 
 import ClaseCompartida from './pages/ClaseCompartida';
+import RamoCompartido from './pages/RamoCompartido'; 
+import UnidadCompartida from './pages/UnidadCompartida'; 
 
-
+import Configuracion from './pages/Configuracion';
 
 function App() {
   return (
@@ -42,9 +44,11 @@ function App() {
         <Route path="/calendario-alumno" element={<CalendarioAlumno />} />
         
 
-        <Route path="/clase/:token" element={<ClaseCompartida />} />
-
+        <Route path="/ingresar-pin" element={<ClaseCompartida />} />
+        <Route path="/compartido/ramo/:id" element={<RamoCompartido/>} />
+        <Route path="/compartido/unidad/:id" element={<UnidadCompartida />} />
         
+        <Route path="/configuracion" element={<Configuracion />} />
 
       </Routes>
     </BrowserRouter>

@@ -25,7 +25,7 @@ export default function Home() {
             </div>
           </div>
           <h1 className="text-4xl md:text-5xl font-bold text-[#fcf9f2] mb-3 tracking-tight drop-shadow-md">
-            Aula Virtual
+            Aula Virtual de Matematicas y Fisica
           </h1>
           <p className="text-base text-stone-200 max-w-sm mx-auto drop-shadow">
             La plataforma más rápida para compartir y acceder a tu material educativo.
@@ -40,7 +40,7 @@ export default function Home() {
             <div className="bg-[#8b7355]/20 w-12 h-12 rounded-xl flex items-center justify-center mb-4">
               <GraduationCap className="h-6 w-6 text-[#8b7355]" />
             </div>
-            <h2 className="text-xl font-bold text-stone-800 mb-2">Soy Alumno</h2>
+            <h2 className="text-xl font-bold text-stone-800 mb-2">Portal Alumno</h2>
             <p className="text-stone-600 mb-6 text-sm h-10 leading-relaxed">
               Accede a tus clases, descarga material y realiza pruebas rápidamente.
             </p>
@@ -54,7 +54,7 @@ export default function Home() {
             <div className="bg-[#8b7355]/20 w-12 h-12 rounded-xl flex items-center justify-center mb-4">
               <Users className="h-6 w-6 text-[#8b7355]" />
             </div>
-            <h2 className="text-xl font-bold text-stone-800 mb-2">Soy Profesor</h2>
+            <h2 className="text-xl font-bold text-stone-800 mb-2">Portal Profesor</h2>
             <p className="text-stone-600 mb-6 text-sm h-10 leading-relaxed">
               Sube tu material, crea links públicos y gestiona a tus alumnos.
             </p>

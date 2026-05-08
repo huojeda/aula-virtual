@@ -1,31 +1,74 @@
-import { useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, FolderOpen, FileText, PlaySquare, ListChecks, 
   X, CheckCircle2, MonitorPlay, ExternalLink 
 } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
+import { supabase } from '../lib/supabase';
 
 export default function DetalleUnidadAlumno() {
   const { id } = useParams();
   const navigate = useNavigate();
   
-  const nombreUnidad = "Unidad 1: Álgebra Básica";
-
-  // Datos simulados (Ahora incluyen URLs para el visor)
-  const [materiales, setMateriales] = useState([
-    { id: 1, titulo: 'Presentación: Introducción al Álgebra', tipo: 'PDF', categoria: 'presentacion', completado: true, url: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf' },
-    { id: 2, titulo: 'Guía 1: Ecuaciones de 1° Grado', tipo: 'PDF', categoria: 'guia', completado: false, url: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf' },
-    // Nota: Puse un video de dominio público de la NASA como ejemplo
-    { id: 3, titulo: 'Clase Grabada: Despejando la X', tipo: 'YouTube', categoria: 'video', completado: false, url: 'https://www.youtube.com/watch?v=21X5lGlDOfg' },
-    { id: 4, titulo: 'Control 1: Álgebra Básica', tipo: 'Prueba Interactiva', categoria: 'prueba', completado: false },
-  ]);
+  const [nombreUnidad, setNombreUnidad] = useState("Cargando...");
+  const [nombreRamo, setNombreRamo] = useState("Material de Estudio");
+  const [materiales, setMateriales] = useState<any[]>([]);
+  const [cargando, setCargando] = useState(true);
 
   // Estados para el VISOR (Modo Cine)
   const [visorAbierto, setVisorAbierto] = useState(false);
   const [materialSeleccionado, setMaterialSeleccionado] = useState<any>(null);
 
-  // Función mágica para convertir links normales de YouTube a links "Embed" que se puedan ver en la plataforma
+  useEffect(() => {
+    // Validar sesión del alumno
+    const alumnoGuardado = localStorage.getItem('alumnoActivo');
+    if (!alumnoGuardado) {
+      navigate('/acceso-alumno');
+      return;
+    }
+
+    const fetchDatosUnidad = async () => {
+      try {
+        // 1. Traemos los datos de la Unidad y el Ramo
+        const { data: unidadData } = await supabase
+          .from('unidades')
+          .select('titulo, ramos(nombre)')
+          .eq('id', id)
+          .single();
+
+        if (unidadData) {
+          setNombreUnidad(unidadData.titulo);
+          // @ts-ignore
+          if (unidadData.ramos?.nombre) setNombreRamo(unidadData.ramos.nombre);
+        }
+
+        // 2. Traemos los materiales de la base de datos
+        const { data: materialesData, error } = await supabase
+          .from('materiales')
+          .select('*')
+          .eq('unidad_id', id)
+          .order('creado_at', { ascending: true });
+
+        if (error) throw error;
+
+        // Le añadimos completado en false (Estado local por ahora)
+        const materialesMapeados = (materialesData || []).map(m => ({
+          ...m,
+          completado: false
+        }));
+
+        setMateriales(materialesMapeados);
+      } catch (error) {
+        console.error("Error cargando la unidad:", error);
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    fetchDatosUnidad();
+  }, [id, navigate]);
+
   const getYouTubeEmbedUrl = (url: string) => {
     if (!url) return '';
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
@@ -33,10 +76,8 @@ export default function DetalleUnidadAlumno() {
     return (match && match[2].length === 11) ? `https://www.youtube.com/embed/${match[2]}` : url;
   };
 
-  // Función para abrir el visor
   const abrirVisor = (material: any) => {
-    if (material.categoria === 'prueba') {
-      // Si es prueba, lo mandaremos a una pantalla futura de "Rendir Prueba"
+    if (material.categoria === 'prueba' || material.tipo?.toLowerCase().includes('prueba')) {
       alert("Aquí se abrirá la pantalla para rendir la prueba. ¡Lo haremos pronto!");
       return;
     }
@@ -44,15 +85,16 @@ export default function DetalleUnidadAlumno() {
     setVisorAbierto(true);
   };
 
-  // Función para marcar como completado (Gamificación)
   const toggleCompletado = (e: React.MouseEvent, idMaterial: number) => {
-    e.stopPropagation(); // Evita que se abra el visor al hacer clic en el check
+    e.stopPropagation(); 
     setMateriales(materiales.map(m => m.id === idMaterial ? { ...m, completado: !m.completado } : m));
   };
 
-  // Función que dibuja las secciones limpias para el alumno
   const renderSeccion = (tituloSeccion: string, categoriaAbuscar: string, Icono: any, colorClase: string) => {
-    const itemsFiltrados = materiales.filter(m => m.categoria === categoriaAbuscar);
+    const itemsFiltrados = materiales.filter(m => 
+      m.categoria === categoriaAbuscar || m.tipo?.toLowerCase().includes(categoriaAbuscar)
+    );
+    
     if (itemsFiltrados.length === 0) return null;
 
     return (
@@ -71,7 +113,7 @@ export default function DetalleUnidadAlumno() {
             >
               <div className="flex items-center gap-4">
                 <div className={`p-3 rounded-xl shadow-sm ${
-                  categoriaAbuscar === 'video' ? 'bg-red-100 text-red-600' :
+                  categoriaAbuscar === 'video' || categoriaAbuscar === 'youtube' ? 'bg-red-100 text-red-600' :
                   categoriaAbuscar === 'presentacion' ? 'bg-orange-100 text-orange-600' :
                   categoriaAbuscar === 'prueba' ? 'bg-emerald-100 text-emerald-600' :
                   'bg-blue-100 text-blue-600'
@@ -82,7 +124,7 @@ export default function DetalleUnidadAlumno() {
                   <h3 className={`font-bold transition-colors ${archivo.completado ? 'text-stone-500 line-through decoration-stone-300' : 'text-stone-800 group-hover:text-[#8b7355]'}`}>
                     {archivo.titulo}
                   </h3>
-                  <p className="text-xs text-stone-500 font-medium mt-0.5">
+                  <p className="text-xs text-stone-500 font-medium mt-0.5 uppercase">
                     {archivo.tipo}
                   </p>
                 </div>
@@ -123,7 +165,7 @@ export default function DetalleUnidadAlumno() {
                 <FolderOpen className="h-6 w-6 text-[#8b7355]" />
                 {nombreUnidad}
               </h1>
-              <p className="text-sm text-stone-400 mt-1">Matemáticas 1° Medio</p>
+              <p className="text-sm text-stone-400 mt-1">{nombreRamo}</p>
             </div>
           </div>
         </header>
@@ -131,11 +173,23 @@ export default function DetalleUnidadAlumno() {
         <div className="p-8 max-w-4xl mx-auto w-full">
           <div className="bg-[#e8dccb]/90 backdrop-blur-md rounded-3xl shadow-xl border border-[#e8dcc4] p-8">
             
-            {/* Dibujamos las secciones automáticamente */}
-            {renderSeccion("Presentaciones de la Unidad", "presentacion", MonitorPlay, "text-orange-600")}
-            {renderSeccion("Guías y Material de Lectura", "guia", FileText, "text-blue-600")}
-            {renderSeccion("Cápsulas de Video", "video", PlaySquare, "text-red-600")}
-            {renderSeccion("Evaluaciones", "prueba", ListChecks, "text-emerald-600")}
+            {cargando ? (
+              <p className="text-center py-10 text-stone-600 animate-pulse font-medium">Cargando material...</p>
+            ) : materiales.length === 0 ? (
+              <div className="text-center py-12">
+                 <FileText className="h-12 w-12 text-stone-400 mx-auto mb-4" />
+                 <p className="text-stone-600 font-medium text-lg">El profesor aún no ha subido materiales a esta unidad.</p>
+               </div>
+            ) : (
+              <>
+                {renderSeccion("Presentaciones de la Unidad", "presentacion", MonitorPlay, "text-orange-600")}
+                {renderSeccion("Guías y Material de Lectura", "guia", FileText, "text-blue-600")}
+                {renderSeccion("Documentos", "pdf", FileText, "text-blue-600")}
+                {renderSeccion("Cápsulas de Video", "video", PlaySquare, "text-red-600")}
+                {renderSeccion("Videos Extras", "youtube", PlaySquare, "text-red-600")}
+                {renderSeccion("Evaluaciones", "prueba", ListChecks, "text-emerald-600")}
+              </>
+            )}
 
           </div>
         </div>
@@ -145,13 +199,14 @@ export default function DetalleUnidadAlumno() {
       {visorAbierto && materialSeleccionado && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4 md:p-8 animate-in fade-in duration-300">
           
-          {/* Contenedor del Visor */}
           <div className="w-full h-full max-w-6xl bg-[#fcf9f2] rounded-2xl overflow-hidden flex flex-col shadow-2xl relative">
             
-            {/* Barra superior del visor */}
             <div className="bg-stone-900 text-white px-6 py-4 flex justify-between items-center shrink-0">
               <h3 className="font-bold text-lg flex items-center gap-3 truncate">
-                {materialSeleccionado.categoria === 'video' ? <PlaySquare className="h-5 w-5 text-red-500" /> : <FileText className="h-5 w-5 text-blue-500" />}
+                {(materialSeleccionado.categoria === 'video' || materialSeleccionado.tipo?.toLowerCase() === 'youtube') 
+                  ? <PlaySquare className="h-5 w-5 text-red-500" /> 
+                  : <FileText className="h-5 w-5 text-blue-500" />
+                }
                 {materialSeleccionado.titulo}
               </h3>
               <div className="flex items-center gap-4">
@@ -174,9 +229,8 @@ export default function DetalleUnidadAlumno() {
               </div>
             </div>
 
-            {/* Área de Visualización (iframe) */}
             <div className="flex-1 w-full bg-stone-100 relative">
-              {materialSeleccionado.categoria === 'video' ? (
+              {(materialSeleccionado.categoria === 'video' || materialSeleccionado.tipo?.toLowerCase() === 'youtube') ? (
                 <iframe
                   src={getYouTubeEmbedUrl(materialSeleccionado.url)}
                   title="YouTube video player"
