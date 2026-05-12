@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, FolderOpen, FileText, PlaySquare, ListChecks, 
-  X, CheckCircle2, MonitorPlay, ExternalLink 
+  X, CheckCircle2, MonitorPlay, ExternalLink, Clock
 } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
 import { supabase } from '../lib/supabase';
@@ -20,6 +20,11 @@ export default function DetalleUnidadAlumno() {
   // Estados para el VISOR (Modo Cine)
   const [visorAbierto, setVisorAbierto] = useState(false);
   const [materialSeleccionado, setMaterialSeleccionado] = useState<any>(null);
+  
+  const [pruebaActiva, setPruebaActiva] = useState<any>(null);
+  const [respuestasAlumno, setRespuestasAlumno] = useState<Record<number, number>>({});
+  const [enviandoPrueba, setEnviandoPrueba] = useState(false);
+  const [pruebaCompletada, setPruebaCompletada] = useState<any>(null);
 
   useEffect(() => {
     // Validar sesión del alumno
@@ -92,20 +97,82 @@ export default function DetalleUnidadAlumno() {
 
   const abrirVisor = (material: any) => {
     if (material.categoria === 'prueba' || material.tipo?.toLowerCase().includes('prueba')) {
-      alert("Aquí se abrirá la pantalla para rendir la prueba. ¡Lo haremos pronto!");
+      abrirPrueba(material);
       return;
     }
     setMaterialSeleccionado(material);
     setVisorAbierto(true);
   };
 
-  const toggleCompletado = async (e: React.MouseEvent, idMaterial: number) => {
-    e.stopPropagation(); 
+  const abrirPrueba = async (material: any) => {
+    const pruebaId = material.url?.split('/').pop()?.trim();
+    if (!pruebaId) {
+      alert("El enlace a esta prueba está incompleto o es inválido.");
+      return;
+    }
+
+    setCargando(true);
+    try {
+      const { data: prueba, error } = await supabase.from('pruebas').select('*').eq('id', pruebaId).single();
+      if (error) throw error;
+
+      const { data: yaRendida } = await supabase.from('respuestas_pruebas').select('*').eq('prueba_id', pruebaId).eq('alumno_id', alumnoActual?.id).maybeSingle();
+
+      setPruebaCompletada(yaRendida || null);
+      setRespuestasAlumno({});
+      setPruebaActiva(prueba);
+    } catch (error: any) {
+      console.error("Detalle del error al cargar prueba:", error);
+      alert("Error al cargar la prueba: " + (error.message || "Revisa la consola para más detalles."));
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const enviarPrueba = async () => {
+    if (!window.confirm("¿Seguro que deseas enviar tus respuestas?")) return;
+    
+    setEnviandoPrueba(true);
+    try {
+      let puntaje = 0;
+      const totalPreguntas = pruebaActiva.preguntas.length;
+
+      pruebaActiva.preguntas.forEach((pregunta: any) => {
+        const respuestaId = respuestasAlumno[pregunta.id];
+        const alternativaCorrecta = pregunta.alternativas.find((a: any) => a.esCorrecta);
+        if (alternativaCorrecta && respuestaId === alternativaCorrecta.id) puntaje++;
+      });
+
+      let nota = 1.0 + (6.0 * (puntaje / totalPreguntas));
+      nota = Math.min(Math.max(nota, 1.0), 7.0);
+
+      const { data, error } = await supabase.from('respuestas_pruebas').insert([{
+        prueba_id: pruebaActiva.id,
+        alumno_id: alumnoActual.id,
+        puntaje_obtenido: puntaje,
+        nota: nota
+      }]).select().single();
+
+      if (error) throw error;
+
+      const materialPrueba = materiales.find(m => m.url?.includes(pruebaActiva.id));
+      if (materialPrueba && !materialPrueba.completado) await toggleCompletado(null, materialPrueba.id, true);
+
+      setPruebaCompletada(data);
+    } catch (error) {
+      alert("Error al enviar la prueba. Intenta nuevamente.");
+    } finally {
+      setEnviandoPrueba(false);
+    }
+  };
+
+  const toggleCompletado = async (e: React.MouseEvent | null, idMaterial: number, forzarEstado?: boolean) => {
+    if (e) e.stopPropagation(); 
     
     const material = materiales.find(m => m.id === idMaterial);
     if (!material) return;
 
-    const nuevoEstado = !material.completado;
+    const nuevoEstado = forzarEstado !== undefined ? forzarEstado : !material.completado;
 
     // 1. Actualización visual rápida (Optimista)
     setMateriales(materiales.map(m => m.id === idMaterial ? { ...m, completado: nuevoEstado } : m));
@@ -288,6 +355,77 @@ export default function DetalleUnidadAlumno() {
               )}
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* VISOR DE PRUEBA */}
+      {pruebaActiva && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4 md:p-8 animate-in fade-in duration-300 overflow-y-auto">
+          <div className="w-full max-w-4xl bg-[#fcf9f2] rounded-2xl flex flex-col shadow-2xl relative my-auto max-h-full">
+            
+            <div className="bg-[#8b7355] text-white px-6 py-4 flex justify-between items-center shrink-0 rounded-t-2xl">
+              <h3 className="font-bold text-lg flex items-center gap-3"><ListChecks className="h-5 w-5" />{pruebaActiva.titulo}</h3>
+              <button onClick={() => setPruebaActiva(null)} className="bg-white/20 hover:bg-white/30 text-white p-1.5 rounded-lg transition-colors"><X className="h-6 w-6" /></button>
+            </div>
+
+            <div className="p-6 md:p-10 flex-1 overflow-y-auto">
+              {pruebaCompletada ? (
+                <div className="text-center py-12">
+                  <div className="inline-flex items-center justify-center w-20 h-20 bg-emerald-100 rounded-full mb-6">
+                    <CheckCircle2 className="h-10 w-10 text-emerald-500" />
+                  </div>
+                  <h2 className="text-2xl font-bold text-stone-800 mb-2">¡Prueba Completada!</h2>
+                  <p className="text-stone-600 mb-8">Tus respuestas han sido registradas exitosamente.</p>
+                  
+                  <div className="flex justify-center gap-6 mb-8">
+                    <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm w-40">
+                      <p className="text-xs font-bold text-stone-400 uppercase mb-1">Nota Final</p>
+                      <p className="text-4xl font-bold text-[#8b7355]">{pruebaCompletada.nota?.toFixed(1)}</p>
+                    </div>
+                    <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm w-40">
+                      <p className="text-xs font-bold text-stone-400 uppercase mb-1">Puntaje</p>
+                      <p className="text-4xl font-bold text-stone-700">{pruebaCompletada.puntaje_obtenido}</p>
+                    </div>
+                  </div>
+                  
+                  <button onClick={() => setPruebaActiva(null)} className="bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold py-3 px-8 rounded-xl transition-colors">Volver a la unidad</button>
+                </div>
+              ) : (
+                <div className="space-y-10">
+                  <div className="bg-orange-50 border border-orange-200 text-orange-800 p-4 rounded-xl flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Clock className="h-6 w-6 text-orange-500" />
+                      <div>
+                        <p className="font-bold">Tiempo asignado: {pruebaActiva.tiempo_minutos} minutos</p>
+                        <p className="text-sm opacity-80">Asegúrate de responder todo antes de enviar.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {pruebaActiva.preguntas?.map((pregunta: any, i: number) => (
+                    <div key={pregunta.id} className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm">
+                      <h4 className="font-bold text-lg text-stone-800 mb-6 flex items-start gap-3">
+                        <span className="bg-stone-100 text-stone-500 px-3 py-1 rounded-lg text-sm shrink-0 mt-0.5">{i + 1}</span>
+                        {pregunta.enunciado}
+                      </h4>
+                      <div className="space-y-3 pl-12">
+                        {pregunta.alternativas.map((alt: any) => (
+                          <label key={alt.id} className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-all ${respuestasAlumno[pregunta.id] === alt.id ? 'border-[#8b7355] bg-[#8b7355]/5 shadow-sm' : 'border-stone-200 hover:bg-stone-50'}`}>
+                            <input type="radio" name={`pregunta_${pregunta.id}`} value={alt.id} checked={respuestasAlumno[pregunta.id] === alt.id} onChange={() => setRespuestasAlumno({...respuestasAlumno, [pregunta.id]: alt.id})} className="w-5 h-5 accent-[#8b7355]" />
+                            <span className="text-stone-700 font-medium">{alt.texto}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="pt-6 border-t border-stone-200 flex justify-end">
+                    <button onClick={enviarPrueba} disabled={enviandoPrueba || Object.keys(respuestasAlumno).length < pruebaActiva.preguntas?.length} className="bg-[#8b7355] hover:bg-[#766248] text-white font-bold py-3.5 px-8 rounded-xl transition-all shadow-md disabled:opacity-50 flex items-center gap-2">{enviandoPrueba ? 'Enviando...' : 'Enviar Respuestas'}</button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

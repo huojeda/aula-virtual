@@ -9,7 +9,6 @@ export default function RamosProfesor() {
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [nuevoNombre, setNuevoNombre] = useState('');
-  const [nuevoColor, setNuevoColor] = useState('bg-blue-100');
   const [menuAbiertoId, setMenuAbiertoId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,7 +42,7 @@ export default function RamosProfesor() {
 
       const { data, error } = await supabase
         .from('ramos')
-        .insert([{ nombre: nuevoNombre, color: nuevoColor, profesor_id: user.id }])
+        .insert([{ nombre: nuevoNombre, profesor_id: user.id }])
         .select();
 
       if (error) throw error;
@@ -138,16 +137,6 @@ export default function RamosProfesor() {
               <div>
                 <label className="block text-sm font-bold text-stone-700 mb-1.5">Nombre del Ramo</label>
                 <input type="text" required value={nuevoNombre} onChange={(e) => setNuevoNombre(e.target.value)} placeholder="Ej: Matemáticas" className="w-full px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#8b7355] transition-all" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-stone-700 mb-2">Color del Ícono</label>
-                <div className="flex gap-3">
-                  {['bg-blue-100 text-blue-600', 'bg-red-100 text-red-600', 'bg-emerald-100 text-emerald-600', 'bg-purple-100 text-purple-600', 'bg-orange-100 text-orange-600'].map((colorClass) => (
-                    <button key={colorClass} type="button" onClick={() => setNuevoColor(colorClass)} className={`w-10 h-10 rounded-xl transition-all border-2 flex items-center justify-center ${colorClass} ${nuevoColor === colorClass ? 'border-stone-800 scale-110 shadow-md' : 'border-transparent hover:scale-105'}`}>
-                      {nuevoColor === colorClass && <div className="w-2 h-2 rounded-full bg-current"></div>}
-                    </button>
-                  ))}
-                </div>
               </div>
               <div className="flex gap-4 pt-4 border-t border-stone-200 mt-2">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 px-4 py-3 rounded-xl font-bold text-stone-600 bg-stone-200 hover:bg-stone-300 transition-colors">Cancelar</button>

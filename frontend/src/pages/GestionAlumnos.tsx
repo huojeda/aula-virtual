@@ -115,15 +115,15 @@ export default function GestionAlumnos() {
       </div>
 
       <div className="bg-[#e8dccb]/80 backdrop-blur-md rounded-3xl shadow-xl border border-[#e8dcc4] overflow-visible">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[600px]">
+        <div className="overflow-visible">
+          <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-white/40 border-b border-white/50 text-stone-600 text-sm">
-                <th className="py-4 px-6 font-bold">Nombre del Alumno</th>
-                <th className="py-4 px-6 font-bold">RUT</th>
+                <th className="py-4 px-3 sm:px-6 font-bold">Nombre del Alumno</th>
+                <th className="py-4 px-3 sm:px-6 font-bold">RUT</th>
                 <th className="py-4 px-6 font-bold hidden md:table-cell">Correo Electrónico</th>
-                <th className="py-4 px-6 font-bold text-center">Ramos</th>
-                <th className="py-4 px-6 font-bold text-center">Acciones</th>
+                <th className="py-4 px-3 sm:px-6 font-bold text-center">Ramos</th>
+                <th className="py-4 px-3 sm:px-6 font-bold text-center">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/30">
@@ -134,16 +134,16 @@ export default function GestionAlumnos() {
               ) : (
                 alumnos.map((alumno) => (
                   <tr key={alumno.id} className="hover:bg-white/40 transition-colors group">
-                    <td className="py-4 px-6">
+                    <td className="py-4 px-3 sm:px-6">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 shrink-0 rounded-full bg-[#8b7355]/20 flex items-center justify-center text-[#8b7355] font-bold shadow-inner uppercase">{alumno.nombre.charAt(0)}</div>
                         <span className="font-bold text-stone-800">{alumno.nombre}</span>
                       </div>
                     </td>
-                    <td className="py-4 px-6"><span className="flex items-center gap-2 text-stone-600 text-sm font-mono"><IdCard className="h-4 w-4 shrink-0" /> {alumno.rut}</span></td>
+                    <td className="py-4 px-3 sm:px-6"><span className="flex items-center gap-2 text-stone-600 text-sm font-mono"><IdCard className="h-4 w-4 shrink-0" /> {alumno.rut}</span></td>
                     <td className="py-4 px-6 hidden md:table-cell"><span className="flex items-center gap-2 text-stone-600 text-sm"><Mail className="h-4 w-4 shrink-0" /> {alumno.email}</span></td>
-                    <td className="py-4 px-6 text-center"><span className="inline-flex items-center justify-center bg-white/60 px-3 py-1 rounded-lg text-sm font-bold text-[#8b7355] border border-white shadow-sm">{alumno.ramos}</span></td>
-                    <td className="py-4 px-6 text-center relative">
+                    <td className="py-4 px-3 sm:px-6 text-center"><span className="inline-flex items-center justify-center bg-white/60 px-3 py-1 rounded-lg text-sm font-bold text-[#8b7355] border border-white shadow-sm">{alumno.ramos}</span></td>
+                    <td className="py-4 px-3 sm:px-6 text-center relative">
                       <button onClick={() => setMenuAbiertoId(menuAbiertoId === alumno.id ? null : alumno.id)} className="p-2 text-stone-400 hover:text-stone-800 hover:bg-white/60 rounded-lg transition-colors">
                         <MoreHorizontal className="h-5 w-5" />
                       </button>
