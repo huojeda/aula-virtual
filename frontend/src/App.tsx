@@ -25,6 +25,11 @@ import UnidadCompartida from './pages/UnidadCompartida';
 
 import Configuracion from './pages/Configuracion';
 
+import QuienesSomos from './pages/QuienesSomos';
+import NuestraHistoria from './pages/NuestraHistoria';
+import Ubicacion from './pages/Ubicacion';
+import Contacto from './pages/Contacto';
+
 function App() {
   return (
     <BrowserRouter>
@@ -39,6 +44,11 @@ function App() {
         <Route path="/login-profesor" element={<LoginProfesor />} />
         <Route path="/acceso-alumno" element={<LoginAlumno />} />
         <Route path="/ingresar-pin" element={<ClaseCompartida />} />
+
+        <Route path="/quienes-somos" element={<QuienesSomos />} />
+        <Route path="/historia" element={<NuestraHistoria />} />
+        <Route path="/ubicacion" element={<Ubicacion />} />
+        <Route path="/contacto" element={<Contacto />} />
 
         <Route path="/ramo/:id" element={<DetalleRamo />} />
         <Route path="/unidad/:id" element={<DetalleUnidad />} />

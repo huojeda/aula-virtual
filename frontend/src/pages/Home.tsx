@@ -12,10 +12,20 @@ export default function Home() {
         backgroundPosition: 'center',
       }}
     >
+      {/* Navbar Superior (Flotante) */}
+      <nav className="absolute top-0 left-0 w-full z-20 px-6 py-5 bg-stone-900/30 backdrop-blur-md border-b border-white/10">
+        <div className="flex w-full flex-wrap justify-between sm:justify-evenly gap-y-3 max-w-5xl mx-auto">
+          <Link to="/quienes-somos" className="text-[#fcf9f2]/90 hover:text-white text-sm font-bold tracking-wide transition-colors drop-shadow-md">Quiénes Somos</Link>
+          <Link to="/historia" className="text-[#fcf9f2]/90 hover:text-white text-sm font-bold tracking-wide transition-colors drop-shadow-md">Nuestra Historia</Link>
+          <Link to="/ubicacion" className="text-[#fcf9f2]/90 hover:text-white text-sm font-bold tracking-wide transition-colors drop-shadow-md">Ubicación</Link>
+          <Link to="/contacto" className="text-[#fcf9f2]/90 hover:text-white text-sm font-bold tracking-wide transition-colors drop-shadow-md">Contacto</Link>
+        </div>
+      </nav>
+
       {/* Capa oscura (Overlay) */}
       <div className="absolute inset-0 bg-stone-900/10 z-0"></div>
 
-      <div className="z-10 w-full flex flex-col items-center">
+      <div className="z-10 w-full flex flex-col items-center pt-24 sm:pt-16">
         
         {/* Encabezado */}
         <div className="text-center mb-10">
