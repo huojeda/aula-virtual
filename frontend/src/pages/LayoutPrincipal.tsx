@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
-  BookOpen, LayoutDashboard, Users, LogOut, Settings, Menu, X, User 
+  BookOpen, LayoutDashboard, Users, LogOut, Settings, Menu, X, User, Inbox 
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import fondoImg from '../assets/Fondo.png';
@@ -61,6 +61,7 @@ export default function LayoutPrincipal() {
     if (location.pathname.includes('ramos-profesor')) return 'Mis Ramos y Cursos'; 
     if (location.pathname.includes('ramos-alumno')) return 'Mis Clases'; 
     if (location.pathname.includes('alumnos')) return 'Directorio de Alumnos';
+    if (location.pathname.includes('mensajes')) return 'Bandeja de Mensajes';
     if (location.pathname.includes('configuracion')) return 'Configuración de Cuenta';
     return 'Aula Virtual';
   };
@@ -101,7 +102,7 @@ export default function LayoutPrincipal() {
               <User className="h-5 w-5" /> Mi Perfil
             </Link>
 
-            {/* 2. BOTÓN RAMOS (Depende del rol) */}
+            {/* 2. BOTONES PRINCIPALES (Depende del rol) */}
             {tipoUsuario === 'profesor' ? (
               <>
                 <Link to="/ramos-profesor" onClick={() => setMenuMovilAbierto(false)} className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.includes('ramos-profesor') ? 'bg-[#8b7355]/80 text-white shadow-sm' : 'text-stone-300 hover:bg-white/10 hover:text-white'}`}>
@@ -110,11 +111,19 @@ export default function LayoutPrincipal() {
                 <Link to="/alumnos-profesor" onClick={() => setMenuMovilAbierto(false)} className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.includes('alumnos') ? 'bg-[#8b7355]/80 text-white shadow-sm' : 'text-stone-300 hover:bg-white/10 hover:text-white'}`}>
                   <Users className="h-5 w-5" /> Alumnos
                 </Link>
+                <Link to="/profesor/mensajes" onClick={() => setMenuMovilAbierto(false)} className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.includes('mensajes') ? 'bg-[#8b7355]/80 text-white shadow-sm' : 'text-stone-300 hover:bg-white/10 hover:text-white'}`}>
+                  <Inbox className="h-5 w-5" /> Mensajes
+                </Link>
               </>
             ) : (
-              <Link to="/ramos-alumno" onClick={() => setMenuMovilAbierto(false)} className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.includes('ramos-alumno') ? 'bg-[#8b7355]/80 text-white shadow-sm' : 'text-stone-300 hover:bg-white/10 hover:text-white'}`}>
-                <BookOpen className="h-5 w-5" /> Mis Ramos
-              </Link>
+              <>
+                <Link to="/ramos-alumno" onClick={() => setMenuMovilAbierto(false)} className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.includes('ramos-alumno') ? 'bg-[#8b7355]/80 text-white shadow-sm' : 'text-stone-300 hover:bg-white/10 hover:text-white'}`}>
+                  <BookOpen className="h-5 w-5" /> Mis Ramos
+                </Link>
+                <Link to="/alumno/mensajes" onClick={() => setMenuMovilAbierto(false)} className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.includes('mensajes') ? 'bg-[#8b7355]/80 text-white shadow-sm' : 'text-stone-300 hover:bg-white/10 hover:text-white'}`}>
+                  <Inbox className="h-5 w-5" /> Mensajes
+                </Link>
+              </>
             )}
             
             {/* ÚLTIMO BOTÓN: CONFIGURACIÓN */}

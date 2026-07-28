@@ -29,6 +29,8 @@ import QuienesSomos from './pages/QuienesSomos';
 import NuestraHistoria from './pages/NuestraHistoria';
 import Ubicacion from './pages/Ubicacion';
 import Contacto from './pages/Contacto';
+import BandejaMensajes from './pages/BandejaMensajes';
+import MensajesAlumno from './pages/MensajesAlumno';
 
 function App() {
   return (
@@ -71,9 +73,11 @@ function App() {
           {/* Rutas del Profesor */}
           <Route path="/alumnos-profesor" element={<GestionAlumnos />} />
           <Route path="/ramos-profesor" element={<RamosProfesor />} />
+          <Route path="/profesor/mensajes" element={<BandejaMensajes />} />
           
           {/* Rutas del Alumno */}
           <Route path="/ramos-alumno" element={<RamosAlumno />} />
+          <Route path="/alumno/mensajes" element={<MensajesAlumno />} />
           
           {/* Rutas Compartidas */}
           <Route path="/perfil" element={<Perfil />} />

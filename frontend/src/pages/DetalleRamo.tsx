@@ -121,6 +121,23 @@ export default function DetalleRamo() {
     }
   };
 
+  const handleEliminarRamoCompleto = async () => {
+    if (!window.confirm("¿Estás seguro de eliminar este ramo y TODAS sus unidades? Esta acción no se puede deshacer.")) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase.from('ramos').delete().eq('id', id);
+      if (error) throw error;
+      
+      // Si se borra con éxito, lo sacamos de esta pantalla
+      navigate('/ramos-profesor');
+    } catch (error: any) {
+      console.error("Error al eliminar ramo:", error);
+      alert("Error al eliminar el ramo: " + error.message);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col font-sans text-stone-800 relative overflow-hidden" style={{ backgroundImage: `url(${fondoImg})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
       <div className="absolute inset-0 bg-stone-900/85 z-0"></div>
@@ -154,6 +171,14 @@ export default function DetalleRamo() {
                 <div className="flex items-center gap-2"><Lock className="h-4 w-4 text-stone-400" /><span className="text-xs font-bold text-stone-500 uppercase">PIN:</span></div>
                 <span className="font-mono font-bold text-lg text-[#8b7355] tracking-widest">{pinRamo}</span>
               </div>
+              <button 
+                onClick={handleEliminarRamoCompleto} 
+                className="bg-red-50 hover:bg-red-100 text-red-600 px-4 py-2.5 rounded-xl border border-red-200 flex items-center justify-center gap-2 shadow-sm transition-colors flex-1 md:flex-none"
+                title="Eliminar Ramo Completo"
+              >
+                <Trash2 className="h-5 w-5" />
+                <span className="font-bold text-sm hidden md:block">Eliminar</span>
+              </button>
             </div>
           </div>
 

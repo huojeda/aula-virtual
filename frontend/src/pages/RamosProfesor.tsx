@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { BookOpen, Plus, Search, MoreVertical, Link as LinkIcon, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { Trash2 } from 'lucide-react';
 
 export default function RamosProfesor() {
   const [ramos, setRamos] = useState<any[]>([]);
@@ -69,6 +70,27 @@ export default function RamosProfesor() {
     setMenuAbiertoId(null);
   };
 
+  const handleEliminarRamo = async (ramoId: string) => {
+    const confirmar = window.confirm("¿Estás seguro de eliminar este ramo y todo su contenido? Esta acción no se puede deshacer.");
+    if (!confirmar) return;
+
+    try {
+      const { error } = await supabase
+        .from('ramos')
+        .delete()
+        .eq('id', ramoId);
+
+      if (error) throw error;
+
+      // Quita el ramo de la UI sin recargar
+      setRamos(ramos.filter(r => r.id !== ramoId));
+      setMenuAbiertoId(null);
+    } catch (err: any) {
+      console.error('Error al eliminar:', err);
+      alert("Error al eliminar el ramo: " + err.message);
+    }
+  };
+
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto w-full animate-in fade-in duration-300">
       
@@ -99,6 +121,9 @@ export default function RamosProfesor() {
                     <div className="absolute top-10 right-0 w-48 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 z-50 overflow-hidden">
                       <button onClick={() => copiarLink(ramo)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-100 flex items-center gap-2">
                         <LinkIcon className="h-4 w-4" /> Copiar Link/PIN
+                      </button>
+                      <button onClick={() => handleEliminarRamo(ramo.id)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2">
+                        <Trash2 className="h-4 w-4" /> Eliminar Ramo
                       </button>
                     </div>
                   </>
