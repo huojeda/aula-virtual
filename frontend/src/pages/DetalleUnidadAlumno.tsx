@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, FolderOpen, FileText, PlaySquare, ListChecks, 
-  X, CheckCircle2, MonitorPlay, ExternalLink, Clock
+  X, CheckCircle2, MonitorPlay, ExternalLink, Clock,
+  BookOpen, Table // <-- Íconos nuevos agregados
 } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
 import { supabase } from '../lib/supabase';
@@ -196,12 +197,23 @@ export default function DetalleUnidadAlumno() {
     }
   };
 
+  // Función para deducir el tipo real leyendo la extensión del archivo
+  const obtenerEtiquetaTipo = (archivo: any) => {
+    if (archivo.categoria === 'video' || archivo.categoria === 'youtube') return 'Video (YouTube)';
+    if (!archivo.url) return archivo.tipo || 'Documento';
+    
+    const urlLower = archivo.url.toLowerCase();
+    if (urlLower.endsWith('.pdf')) return 'Documento PDF';
+    if (urlLower.match(/\.(doc|docx)$/)) return 'Documento Word';
+    if (urlLower.match(/\.(ppt|pptx)$/)) return 'Presentación PowerPoint';
+    if (urlLower.match(/\.(xls|xlsx)$/)) return 'Planilla Excel';
+    
+    return archivo.tipo; 
+  };
+
   const renderSeccion = (tituloSeccion: string, categoriaAbuscar: string, Icono: any, colorClase: string) => {
     
-    // SOLUCIÓN: Ahora buscamos EXCLUSIVAMENTE por la categoría oficial, 
-    // ignorando el formato interno del archivo para evitar duplicados.
     const itemsFiltrados = materiales.filter(m => m.categoria === categoriaAbuscar);
-    
     if (itemsFiltrados.length === 0) return null;
 
     return (
@@ -212,46 +224,73 @@ export default function DetalleUnidadAlumno() {
         </h3>
 
         <div className="space-y-3">
-          {itemsFiltrados.map((archivo) => (
-            <div 
-              key={archivo.id} 
-              onClick={() => abrirVisor(archivo)}
-              className={`bg-white/70 hover:bg-white transition-all rounded-2xl p-4 flex items-center justify-between border shadow-sm group cursor-pointer hover:-translate-y-0.5 ${archivo.completado ? 'border-emerald-400/50' : 'border-white/40'}`}
-            >
-              <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-xl shadow-sm ${
-                  categoriaAbuscar === 'video' || categoriaAbuscar === 'youtube' ? 'bg-red-100 text-red-600' :
-                  categoriaAbuscar === 'presentacion' ? 'bg-orange-100 text-orange-600' :
-                  categoriaAbuscar === 'prueba' ? 'bg-emerald-100 text-emerald-600' :
-                  'bg-blue-100 text-blue-600'
-                }`}>
-                  <Icono className="h-6 w-6" />
+          {itemsFiltrados.map((archivo) => {
+            
+            // --- MAGIA VISUAL: DETERMINAMOS ÍCONO Y COLOR DINÁMICO ---
+            const etiqueta = obtenerEtiquetaTipo(archivo).toLowerCase();
+            let IconoArchivo = Icono;
+            let colorFondoIcono = "";
+
+            if (etiqueta.includes('pdf')) {
+              IconoArchivo = BookOpen; 
+              colorFondoIcono = "bg-red-100 text-red-600";
+            } else if (etiqueta.includes('word')) {
+              IconoArchivo = FileText;
+              colorFondoIcono = "bg-blue-100 text-blue-600";
+            } else if (etiqueta.includes('powerpoint')) {
+              IconoArchivo = MonitorPlay;
+              colorFondoIcono = "bg-orange-100 text-orange-600";
+            } else if (etiqueta.includes('excel')) {
+              IconoArchivo = Table;
+              colorFondoIcono = "bg-emerald-100 text-emerald-600";
+            } else {
+              colorFondoIcono = 
+                categoriaAbuscar === 'video' || categoriaAbuscar === 'youtube' ? 'bg-red-100 text-red-600' :
+                categoriaAbuscar === 'presentacion' ? 'bg-orange-100 text-orange-600' :
+                categoriaAbuscar === 'prueba' ? 'bg-emerald-100 text-emerald-600' :
+                'bg-blue-100 text-blue-600';
+            }
+            // ---------------------------------------------------------
+
+            return (
+              <div 
+                key={archivo.id} 
+                onClick={() => abrirVisor(archivo)}
+                className={`bg-white/70 hover:bg-white transition-all rounded-2xl p-4 flex items-center justify-between border shadow-sm group cursor-pointer hover:-translate-y-0.5 ${archivo.completado ? 'border-emerald-400/50' : 'border-white/40'}`}
+              >
+                <div className="flex items-center gap-4">
+                  
+                  {/* Aquí aplicamos el color y el ícono personalizado */}
+                  <div className={`p-3 rounded-xl shadow-sm ${colorFondoIcono}`}>
+                    <IconoArchivo className="h-6 w-6" />
+                  </div>
+                  
+                  <div>
+                    <h3 className={`font-bold transition-colors ${archivo.completado ? 'text-stone-500 line-through decoration-stone-300' : 'text-stone-800 group-hover:text-[#8b7355]'}`}>
+                      {archivo.titulo}
+                    </h3>
+                    <p className="text-xs text-stone-500 font-medium mt-0.5 uppercase">
+                      {obtenerEtiquetaTipo(archivo)}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className={`font-bold transition-colors ${archivo.completado ? 'text-stone-500 line-through decoration-stone-300' : 'text-stone-800 group-hover:text-[#8b7355]'}`}>
-                    {archivo.titulo}
-                  </h3>
-                  <p className="text-xs text-stone-500 font-medium mt-0.5 uppercase">
-                    {archivo.tipo}
-                  </p>
+                
+                <div className="flex items-center gap-4">
+                  <button 
+                    onClick={(e) => toggleCompletado(e, archivo.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                      archivo.completado 
+                        ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' 
+                        : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {archivo.completado ? 'Completado' : 'Marcar como visto'}
+                  </button>
                 </div>
               </div>
-              
-              <div className="flex items-center gap-4">
-                <button 
-                  onClick={(e) => toggleCompletado(e, archivo.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    archivo.completado 
-                      ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' 
-                      : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
-                  }`}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  {archivo.completado ? 'Completado' : 'Marcar como visto'}
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -348,8 +387,12 @@ export default function DetalleUnidadAlumno() {
                 ></iframe>
               ) : (
                 <iframe
-                  src={`${materialSeleccionado.url}#toolbar=0`}
-                  title="Visor de PDF"
+                  src={
+                    materialSeleccionado.url.toLowerCase().match(/\.(doc|docx|ppt|pptx|xls|xlsx)$/)
+                      ? `https://docs.google.com/gview?url=${encodeURIComponent(materialSeleccionado.url)}&embedded=true`
+                      : `${materialSeleccionado.url}#toolbar=0`
+                  }
+                  title={`Visor de ${materialSeleccionado.titulo}`}
                   className="absolute inset-0 w-full h-full border-none"
                 ></iframe>
               )}

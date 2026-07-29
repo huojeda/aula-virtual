@@ -3,10 +3,43 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, FolderOpen, FileText, Plus, Link as LinkIcon, 
   MoreVertical, FileDown, X, Lock, Copy, 
-  Pencil, Trash2, PlaySquare, MonitorPlay, ListChecks, UploadCloud
+  Pencil, Trash2, PlaySquare, MonitorPlay, ListChecks, UploadCloud,
+  BookOpen, Table // <-- Íconos nuevos agregados aquí
 } from 'lucide-react';
 import fondoImg from '../assets/Fondo.png';
 import { supabase } from '../lib/supabase';
+
+// FUNCIÓN PARA LIMPIAR NOMBRES DE ARCHIVOS ANTES DE SUBIR
+const sanitizarNombreArchivo = (nombreOriginal: string) => {
+  const ultimoPunto = nombreOriginal.lastIndexOf('.');
+  if (ultimoPunto === -1) return nombreOriginal; // Por si suben un archivo sin extensión
+  
+  const nombreSinExtension = nombreOriginal.substring(0, ultimoPunto);
+  const extension = nombreOriginal.substring(ultimoPunto); 
+
+  let nombreLimpio = nombreSinExtension
+    .normalize("NFD")                   
+    .replace(/[\u0300-\u036f]/g, "")    
+    .replace(/\s+/g, '_')               
+    .replace(/[^a-zA-Z0-9_-]/g, '')     
+    .toLowerCase();                     
+
+  return `${nombreLimpio}${extension}`;
+};
+
+// FUNCIÓN PARA DEDUCIR EL TIPO REAL DE ARCHIVO VISUALMENTE
+const obtenerEtiquetaTipo = (archivo: any) => {
+  if (archivo.categoria === 'video' || archivo.categoria === 'youtube') return 'Video (YouTube)';
+  if (!archivo.url) return archivo.tipo || 'Documento';
+  
+  const urlLower = archivo.url.toLowerCase();
+  if (urlLower.endsWith('.pdf')) return 'Documento PDF';
+  if (urlLower.match(/\.(doc|docx)$/)) return 'Documento Word';
+  if (urlLower.match(/\.(ppt|pptx)$/)) return 'Presentación PowerPoint';
+  if (urlLower.match(/\.(xls|xlsx)$/)) return 'Planilla Excel';
+  
+  return archivo.tipo; 
+};
 
 export default function DetalleUnidad() {
   const { id } = useParams();
@@ -77,9 +110,18 @@ export default function DetalleUnidad() {
     e.preventDefault();
     setSubiendo(true);
     
-    let tipoMaterial = 'PDF';
-    if (nuevaCategoria === 'video') tipoMaterial = 'YouTube';
-    if (nuevaCategoria === 'presentacion') tipoMaterial = 'PPT/PDF';
+    // --- LÓGICA MEJORADA DE TIPOS DE ARCHIVO ---
+    let tipoMaterial = 'Documento';
+    if (nuevaCategoria === 'video') {
+      tipoMaterial = 'YouTube';
+    } else if (archivoFisico) {
+      const extension = archivoFisico.name.split('.').pop()?.toLowerCase();
+      if (extension === 'pdf') tipoMaterial = 'PDF';
+      else if (extension === 'doc' || extension === 'docx') tipoMaterial = 'Word';
+      else if (extension === 'ppt' || extension === 'pptx') tipoMaterial = 'PowerPoint';
+      else if (extension === 'xls' || extension === 'xlsx') tipoMaterial = 'Excel';
+      else tipoMaterial = extension ? extension.toUpperCase() : 'Archivo';
+    }
 
     let urlFinal = nuevaCategoria === 'video' ? nuevoEnlaceVideo : '';
 
@@ -91,9 +133,11 @@ export default function DetalleUnidad() {
           return;
         }
 
-        const nombreUnico = `${Date.now()}_${archivoFisico.name.replace(/\s+/g, '_')}`;
+        // --- SANITIZACIÓN APLICADA ---
+        const nombreLimpio = sanitizarNombreArchivo(archivoFisico.name);
+        const nombreUnico = `${Date.now()}_${nombreLimpio}`;
         const rutaArchivo = `${id}/${nombreUnico}`;
-
+        
         // 1. Subir a Storage
         const { error: uploadError } = await supabase.storage
           .from('materiales')
@@ -197,68 +241,97 @@ export default function DetalleUnidad() {
         </h3>
 
         <div className="space-y-3">
-          {itemsFiltrados.map((archivo) => (
-            <div key={archivo.id} className="bg-white/60 hover:bg-white/90 transition-colors rounded-2xl p-4 flex items-center justify-between border border-white/40 shadow-sm group">
-              <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-xl shadow-sm ${
-                  categoriaAbuscar === 'video' ? 'bg-red-100 text-red-600' :
-                  categoriaAbuscar === 'presentacion' ? 'bg-orange-100 text-orange-600' :
-                  categoriaAbuscar === 'prueba' ? 'bg-emerald-100 text-emerald-600' :
-                  'bg-blue-100 text-blue-600'
-                }`}>
-                  <Icono className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-stone-800">{archivo.titulo}</h3>
-                  <p className="text-xs text-stone-500 font-medium mt-0.5">
-                    {categoriaAbuscar === 'video' ? 'Enlace Externo' : `Subido el ${formatearFecha(archivo.creado_at)}`} • {archivo.tipo}
-                  </p>
-                </div>
-              </div>
-              
-              <div className="flex gap-2 relative">
-                
-                {categoriaAbuscar === 'prueba' ? (
-                  <button 
-                    onClick={() => navigate(`/resultados-prueba/${archivo.url?.split('/').pop() || archivo.id}`)}
-                    className="p-2.5 text-emerald-600 hover:text-emerald-700 bg-emerald-100 hover:bg-emerald-200 rounded-xl transition-colors inline-flex" 
-                    title="Ver Resultados"
-                  >
-                    <ListChecks className="h-5 w-5" />
-                  </button>
-                ) : (
-                  <a 
-                    href={archivo.url} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="p-2.5 text-stone-400 hover:text-[#8b7355] hover:bg-[#8b7355]/10 rounded-xl transition-colors inline-flex" 
-                    title={categoriaAbuscar === 'video' ? "Ver Video" : "Descargar Archivo"}
-                  >
-                    {categoriaAbuscar === 'video' ? <LinkIcon className="h-5 w-5" /> : <FileDown className="h-5 w-5" />}
-                  </a>
-                )}
-                
-                <button onClick={() => setMenuArchivoAbierto(menuArchivoAbierto === archivo.id ? null : archivo.id)} className="p-2.5 text-stone-400 hover:text-stone-800 hover:bg-stone-200 rounded-xl transition-colors">
-                  <MoreVertical className="h-5 w-5" />
-                </button>
+          {itemsFiltrados.map((archivo) => {
+            
+            // --- MAGIA VISUAL: DETERMINAMOS ÍCONO Y COLOR DINÁMICO ---
+            const etiqueta = obtenerEtiquetaTipo(archivo).toLowerCase();
+            let IconoArchivo = Icono;
+            let colorFondoIcono = "";
 
-                {menuArchivoAbierto === archivo.id && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setMenuArchivoAbierto(null)}></div>
-                    <div className="absolute top-12 right-0 w-44 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 z-50 overflow-hidden">
-                      <button onClick={() => handleEditarArchivo(archivo.id, archivo.titulo)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-100 flex items-center gap-2">
-                        <Pencil className="h-4 w-4" /> Editar
-                      </button>
-                      <div className="h-px bg-stone-200 my-1"></div>
-                      <button onClick={() => handleEliminarArchivo(archivo.id)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2">
-                        <Trash2 className="h-4 w-4" /> Eliminar
-                      </button>
-                    </div>
-                  </>
-                )}
+            if (etiqueta.includes('pdf')) {
+              IconoArchivo = BookOpen; // Ícono distinto para PDF
+              colorFondoIcono = "bg-red-100 text-red-600"; // PDF siempre en Rojo
+            } else if (etiqueta.includes('word')) {
+              IconoArchivo = FileText;
+              colorFondoIcono = "bg-blue-100 text-blue-600"; // Word en Azul
+            } else if (etiqueta.includes('powerpoint')) {
+              IconoArchivo = MonitorPlay;
+              colorFondoIcono = "bg-orange-100 text-orange-600"; // PPT en Naranjo
+            } else if (etiqueta.includes('excel')) {
+              IconoArchivo = Table;
+              colorFondoIcono = "bg-emerald-100 text-emerald-600"; // Excel en Verde
+            } else {
+              // Si es video, prueba, o no detectado, usa los colores originales por defecto
+              colorFondoIcono = 
+                categoriaAbuscar === 'video' ? 'bg-red-100 text-red-600' :
+                categoriaAbuscar === 'presentacion' ? 'bg-orange-100 text-orange-600' :
+                categoriaAbuscar === 'prueba' ? 'bg-emerald-100 text-emerald-600' :
+                'bg-stone-100 text-stone-600';
+            }
+            // ---------------------------------------------------------
+
+            return (
+              <div key={archivo.id} className="bg-white/60 hover:bg-white/90 transition-colors rounded-2xl p-4 flex items-center justify-between border border-white/40 shadow-sm group">
+                <div className="flex items-center gap-4">
+                  
+                  {/* Aquí aplicamos el color y el ícono personalizado */}
+                  <div className={`p-3 rounded-xl shadow-sm ${colorFondoIcono}`}>
+                    <IconoArchivo className="h-6 w-6" />
+                  </div>
+
+                  <div>
+                    <h3 className="font-bold text-stone-800">{archivo.titulo}</h3>
+                    <p className="text-xs text-stone-500 font-medium mt-0.5">
+                      {categoriaAbuscar === 'video' 
+                        ? 'Enlace Externo' 
+                        : `Subido el ${formatearFecha(archivo.creado_at)}`} • <span className="uppercase">{obtenerEtiquetaTipo(archivo)}</span>
+                    </p>
+                  </div>
+                </div>
+                
+                <div className="flex gap-2 relative">
+                  {categoriaAbuscar === 'prueba' ? (
+                    <button 
+                      onClick={() => navigate(`/resultados-prueba/${archivo.url?.split('/').pop() || archivo.id}`)}
+                      className="p-2.5 text-emerald-600 hover:text-emerald-700 bg-emerald-100 hover:bg-emerald-200 rounded-xl transition-colors inline-flex" 
+                      title="Ver Resultados"
+                    >
+                      <ListChecks className="h-5 w-5" />
+                    </button>
+                  ) : (
+                    <a 
+                      href={archivo.url} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="p-2.5 text-stone-400 hover:text-[#8b7355] hover:bg-[#8b7355]/10 rounded-xl transition-colors inline-flex" 
+                      title={categoriaAbuscar === 'video' ? "Ver Video" : "Descargar Archivo"}
+                    >
+                      {categoriaAbuscar === 'video' ? <LinkIcon className="h-5 w-5" /> : <FileDown className="h-5 w-5" />}
+                    </a>
+                  )}
+                  
+                  <button onClick={() => setMenuArchivoAbierto(menuArchivoAbierto === archivo.id ? null : archivo.id)} className="p-2.5 text-stone-400 hover:text-stone-800 hover:bg-stone-200 rounded-xl transition-colors">
+                    <MoreVertical className="h-5 w-5" />
+                  </button>
+
+                  {menuArchivoAbierto === archivo.id && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setMenuArchivoAbierto(null)}></div>
+                      <div className="absolute top-12 right-0 w-44 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 z-50 overflow-hidden">
+                        <button onClick={() => handleEditarArchivo(archivo.id, archivo.titulo)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-100 flex items-center gap-2">
+                          <Pencil className="h-4 w-4" /> Editar
+                        </button>
+                        <div className="h-px bg-stone-200 my-1"></div>
+                        <button onClick={() => handleEliminarArchivo(archivo.id)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2">
+                          <Trash2 className="h-4 w-4" /> Eliminar
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
