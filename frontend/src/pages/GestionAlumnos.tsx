@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { BookOpen, Plus, Search, MoreHorizontal, Mail, IdCard, X, UserPlus, Pencil, Trash2, Save } from 'lucide-react';
+import { BookOpen, Plus, Search, MoreHorizontal, Mail, IdCard, X, UserPlus, Pencil, Trash2, Save, TrendingUp } from 'lucide-react';
 import { supabase } from '../lib/supabase'; 
 
 export default function GestionAlumnos() {
@@ -22,6 +22,12 @@ export default function GestionAlumnos() {
   const [todosLosRamos, setTodosLosRamos] = useState<any[]>([]);
   const [ramosDelAlumno, setRamosDelAlumno] = useState<string[]>([]);
   const [guardandoCambios, setGuardandoCambios] = useState(false);
+
+  // --- NUEVOS ESTADOS PARA EL MODAL DE PROGRESO ---
+  const [isProgresoModalOpen, setIsProgresoModalOpen] = useState(false);
+  const [alumnoProgreso, setAlumnoProgreso] = useState<any>(null);
+  const [ramosProgreso, setRamosProgreso] = useState<any[]>([]);
+  const [cargandoProgreso, setCargandoProgreso] = useState(false);
 
   useEffect(() => {
     const fetchAlumnos = async () => {
@@ -101,6 +107,112 @@ export default function GestionAlumnos() {
     } catch (error) { alert("Error al guardar"); } finally { setGuardandoCambios(false); }
   };
 
+  // --- NUEVA FUNCIÓN PARA CALCULAR EL PROGRESO ON-DEMAND ---
+  const abrirModalProgreso = async (alumno: any) => {
+    setMenuAbiertoId(null);
+    setAlumnoProgreso(alumno);
+    setIsProgresoModalOpen(true);
+    setCargandoProgreso(true);
+
+    try {
+      // 1. Ramos del alumno
+      const { data: ramosData, error: ramosError } = await supabase
+        .from('alumnos_ramos')
+        .select(`ramo_id, ramos (id, nombre)`)
+        .eq('alumno_id', alumno.id);
+
+      if (ramosError) throw ramosError;
+
+      const ramosMapeados = (ramosData || []).map((insc: any) => {
+        // Extraemos de forma súper segura, independiente de cómo responda Supabase
+        const dataRamo = Array.isArray(insc.ramos) ? insc.ramos[0] : insc.ramos;
+        return {
+          id: insc.ramo_id, // GARANTIZADO que viene porque lo pedimos en el select
+          nombre: dataRamo?.nombre || 'Ramo sin nombre',
+        }
+      }).filter((r: any) => r.id);
+
+      if (ramosMapeados.length > 0) {
+        const idsRamos = ramosMapeados.map((r: any) => r.id);
+
+        // 2. Unidades de esos ramos
+        const { data: unidadesData } = await supabase
+          .from('unidades')
+          .select('id, ramo_id')
+          .in('ramo_id', idsRamos);
+          
+        const idsUnidades = (unidadesData || []).map((u: any) => u.id);
+
+        // 3. Materiales de esas unidades
+        let materialesData: any[] = [];
+        if (idsUnidades.length > 0) {
+          const { data: matData } = await supabase
+            .from('materiales')
+            .select('id, unidad_id')
+            .in('unidad_id', idsUnidades);
+          materialesData = matData || [];
+        }
+
+        // 4. Vistos por ESTE alumno específicamente
+        const { data: progresoData, error: progError } = await supabase
+          .from('progreso_alumnos')
+          .select('material_id')
+          .eq('alumno_id', alumno.id);
+          
+        if (progError) {
+          console.error("Error leyendo progreso:", progError);
+          // Si hay error aquí, suele ser por Políticas de Seguridad (RLS) en Supabase
+        }
+        
+        const idsVistos = (progresoData || []).map((p: any) => p.material_id);
+
+        // --- ESTO ES LO QUE NOS DIRÁ LA VERDAD ---
+        console.log("ID del alumno:", alumno.id);
+        console.log("Materiales vistos traídos de la BD:", idsVistos);
+        console.log("Materiales totales del ramo:", materialesData.map(m => m.id));
+        // ----------------------------------------
+
+        // 5. Matemática cruzada BLINDADA (Forzando String para evitar problemas de tipos)
+        const ramosConProgreso = ramosMapeados.map((ramo: any) => {
+          // Filtramos unidades forzando String
+          const unidadesDelRamo = (unidadesData || [])
+            .filter((u: any) => String(u.ramo_id) === String(ramo.id))
+            .map((u: any) => String(u.id));
+            
+          // Filtramos materiales forzando String
+          const materialesDelRamo = materialesData
+            .filter((m: any) => unidadesDelRamo.includes(String(m.unidad_id)));
+          
+          const totalMateriales = materialesDelRamo.length;
+          
+          // Filtramos vistos forzando String
+          const vistosMateriales = materialesDelRamo
+            .filter((m: any) => idsVistos.some(v => String(v) === String(m.id))).length;
+
+          let porcentaje = 0;
+          if (totalMateriales > 0) {
+            porcentaje = Math.round((vistosMateriales / totalMateriales) * 100);
+          }
+
+          return { 
+            ...ramo, 
+            progreso: porcentaje, 
+            totalMateriales, 
+            vistosMateriales 
+          };
+        });
+
+        setRamosProgreso(ramosConProgreso);
+      } else {
+        setRamosProgreso([]);
+      }
+    } catch (error) {
+      console.error("Error calculando progreso:", error);
+    } finally {
+      setCargandoProgreso(false);
+    }
+  };
+
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto w-full animate-in fade-in duration-300">
       
@@ -151,6 +263,10 @@ export default function GestionAlumnos() {
                         <>
                           <div className="fixed inset-0 z-40" onClick={() => setMenuAbiertoId(null)}></div>
                           <div className="absolute top-12 right-6 md:right-12 w-48 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 z-50 overflow-hidden">
+                            {/* NUEVO BOTÓN DE PROGRESO */}
+                            <button onClick={() => abrirModalProgreso(alumno)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-blue-600 hover:bg-stone-100 flex items-center gap-2"><TrendingUp className="h-4 w-4" /> Ver Progreso</button>
+                            <div className="h-px bg-stone-200 my-1"></div>
+                            
                             <button onClick={() => abrirModalEditar(alumno)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-[#8b7355] hover:bg-stone-100 flex items-center gap-2"><Pencil className="h-4 w-4" /> Editar Ramos/Perfil</button>
                             <div className="h-px bg-stone-200 my-1"></div>
                             <button onClick={() => handleEliminarAlumno(alumno.id)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2"><Trash2 className="h-4 w-4" /> Eliminar Alumno</button>
@@ -220,6 +336,66 @@ export default function GestionAlumnos() {
           </div>
         </div>
       )}
+
+      {/* NUEVO MODAL: VER PROGRESO */}
+      {isProgresoModalOpen && alumnoProgreso && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-[#fcf9f2] rounded-3xl p-6 md:p-8 max-w-2xl w-full shadow-2xl border border-[#e8dcc4] relative animate-in fade-in zoom-in-95 duration-200 my-8">
+            <button onClick={() => setIsProgresoModalOpen(false)} className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"><X className="h-6 w-6" /></button>
+            
+            <div className="mb-6">
+              <h2 className="text-xl md:text-2xl font-bold text-stone-800 flex items-center gap-2">
+                <TrendingUp className="h-6 w-6 text-blue-600" /> Progreso Académico
+              </h2>
+              <p className="text-stone-500 font-medium mt-1">Alumno: <span className="text-stone-800 font-bold">{alumnoProgreso.nombre}</span></p>
+            </div>
+
+            {cargandoProgreso ? (
+              <div className="py-12 text-center">
+                <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#8b7355] mx-auto mb-4"></div>
+                <p className="text-stone-500 font-medium">Calculando avance...</p>
+              </div>
+            ) : ramosProgreso.length === 0 ? (
+              <div className="bg-white/50 border border-dashed border-[#e8dcc4] rounded-2xl p-8 text-center">
+                <BookOpen className="h-10 w-10 text-stone-300 mx-auto mb-3" />
+                <p className="text-stone-600 font-medium">Este alumno no está inscrito en ningún ramo todavía.</p>
+              </div>
+            ) : (
+              <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-2">
+                {ramosProgreso.map(ramo => (
+                  <div key={ramo.id} className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm">
+                    <div className="flex justify-between items-end mb-3">
+                      <div>
+                        <h3 className="font-bold text-stone-800 text-lg">{ramo.nombre}</h3>
+                        <p className="text-xs text-stone-500 font-medium mt-0.5">
+                          {ramo.vistosMateriales} de {ramo.totalMateriales} materiales completados
+                        </p>
+                      </div>
+                      <span className={`text-xl font-bold ${ramo.progreso === 100 ? 'text-emerald-500' : 'text-[#8b7355]'}`}>
+                        {ramo.progreso}%
+                      </span>
+                    </div>
+                    
+                    <div className="w-full bg-stone-100 rounded-full h-2.5 overflow-hidden">
+                      <div 
+                        className={`h-2.5 rounded-full transition-all duration-1000 ${ramo.progreso === 100 ? 'bg-emerald-500' : 'bg-[#8b7355]'}`} 
+                        style={{ width: `${ramo.progreso}%` }}
+                      ></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="pt-6 border-t border-stone-200 mt-6 text-right">
+              <button onClick={() => setIsProgresoModalOpen(false)} className="px-6 py-2.5 rounded-xl font-bold text-stone-600 bg-stone-200 hover:bg-stone-300 transition-colors">
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

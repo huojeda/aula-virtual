@@ -17,13 +17,10 @@ export default function NuestraHistoria() {
           </div>
           <h2 className="text-3xl font-bold text-[#8b7355] mb-6">Nuestra Historia</h2>
           <p className="text-lg text-stone-600 leading-relaxed font-medium mb-4">
-            Todo comenzó con la idea de simplificar el acceso al material de estudio. Durante años, hemos visto cómo 
-            profesores y alumnos luchan con plataformas complejas y desorganizadas. Por esto decidimos crear un espacio 
-            diseñado específicamente para las ciencias exactas.
+            Todo comenzó con la idea de simplificar el acceso al material de estudio. Por esto decidimos crear un espacio diseñado específicamente para facilitar el acceso a contenidos de los diversos niveles educativos y a clases personalizadas. 
           </p>
           <p className="text-lg text-stone-600 leading-relaxed font-medium">
-            Hoy en día, nuestra Aula Virtual es utilizada para organizar clases, compartir guías y realizar evaluaciones 
-            de forma segura y eficiente, enfocados en lo que realmente importa: <span className="font-bold text-[#8b7355]">la educación</span>.
+            Hoy en día, nuestra Aula Virtual es utilizada para organizar clases, compartir guías y realizar evaluaciones de forma segura y eficiente, enfocados en lo que realmente importa: <span className="font-bold text-[#8b7355]">la educación</span>.
           </p>
         </div>
       </div>

@@ -16,17 +16,16 @@ export default function LoginProfesor() {
     setCargando(true);
 
     try {
-      // Intentamos iniciar sesión en Supabase
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email,
         password: password,
       });
 
       if (error) {
-        // Si Supabase rechaza las credenciales, mostramos una alerta
         alert("Error de acceso: " + error.message);
       } else {
-        // Si el login es exitoso, viajamos al dashboard
+        localStorage.removeItem('alumnoActivo');
+        
         navigate('/perfil');
       }
     } catch (error) {

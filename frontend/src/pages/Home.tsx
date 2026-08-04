@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, Users } from 'lucide-react';
+import { BookOpen, GraduationCap, Users, Mail, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import fondoImg from '../assets/Fondo.png';
 
@@ -76,9 +76,30 @@ export default function Home() {
 
         </div>
 
-        {/* Footer simple */}
-        <div className="mt-12 text-stone-400 text-xs drop-shadow">
-          <p>© 2026 Aula Virtual. Todos los derechos reservados.</p>
+        {/* Footer / Firma de Desarrollador */}
+        <div className="mt-12 flex flex-col items-center gap-2 text-stone-300 text-xs drop-shadow bg-stone-900/40 py-2 px-6 rounded-full border border-white/5 backdrop-blur-sm">
+          <p>
+            Desarrollado por <span className="font-bold text-[#fcf9f2]">Hugo Ojeda Peña</span>
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-stone-400">
+            <a 
+              href="mailto:tu.correo@gmail.com" 
+              className="flex items-center gap-1.5 hover:text-[#fcf9f2] transition-colors"
+            >
+              <Mail className="h-3.5 w-3.5" /> 
+              hu.ojeda@duocuc.cl
+            </a>
+            <span className="hidden sm:inline opacity-30">|</span>
+            <a 
+              href="https://wa.me/56933864038" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              className="flex items-center gap-1.5 hover:text-[#fcf9f2] transition-colors"
+            >
+              <Phone className="h-3.5 w-3.5" /> 
+              +569 3386 4038
+            </a>
+          </div>
         </div>
 
       </div>

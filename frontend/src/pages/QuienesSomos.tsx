@@ -17,9 +17,7 @@ export default function QuienesSomos() {
           </div>
           <h2 className="text-3xl font-bold text-[#8b7355] mb-6">Quiénes Somos</h2>
           <p className="text-lg text-stone-600 leading-relaxed font-medium">
-            Somos una plataforma educativa dedicada a transformar la enseñanza de las Matemáticas y la Física. 
-            Nuestro objetivo es conectar a profesores y alumnos a través de un aula virtual intuitiva, rápida y accesible, 
-            donde el aprendizaje no tiene límites.
+            Somos una plataforma educativa dedicada a transformar la enseñanza de las Matemáticas y la Física. Nuestro objetivo es entregar contenidos y conectar a profesores y alumnos a través de un aula virtual intuitiva, rápida y accesible, donde el aprendizaje no tiene límites.
           </p>
         </div>
       </div>

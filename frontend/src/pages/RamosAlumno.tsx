@@ -27,7 +27,6 @@ export default function RamosAlumno() {
 
     const fetchRamosYProfesor = async () => {
       try {
-        // 1. Traemos los ramos inscritos
         const { data: ramosData, error: ramosError } = await supabase
           .from('alumnos_ramos')
           .select(`ramo_id, ramos (id, nombre, profesor_id)`)
@@ -41,11 +40,8 @@ export default function RamosAlumno() {
           profesor_id: insc.ramos?.profesor_id,
           profesor: 'Profesor Titular', 
           progreso: 0 
-        })).filter(r => r.id); 
+        })).filter((r: any) => r.id); 
 
-        setRamosInscritos(ramosMapeados);
-
-        // 2. Buscamos el perfil del profesor
         if (ramosMapeados.length > 0 && ramosMapeados[0].profesor_id) {
             const { data: perfilData, error: perfilError } = await supabase
                 .from('perfiles')
@@ -56,6 +52,55 @@ export default function RamosAlumno() {
             if (perfilData && !perfilError) {
                 setPerfilProfesor(perfilData);
             }
+        }
+
+        const idsRamos = ramosMapeados.map((r: any) => r.id);
+
+        if (idsRamos.length > 0) {
+          const { data: unidadesData } = await supabase
+            .from('unidades')
+            .select('id, ramo_id')
+            .in('ramo_id', idsRamos);
+
+          const idsUnidades = (unidadesData || []).map((u: any) => u.id);
+
+          let materialesData: any[] = [];
+          if (idsUnidades.length > 0) {
+            const { data } = await supabase
+              .from('materiales')
+              .select('id, unidad_id')
+              .in('unidad_id', idsUnidades);
+            materialesData = data || [];
+          }
+
+          const { data: progresoData } = await supabase
+            .from('progreso_alumnos')
+            .select('material_id')
+            .eq('alumno_id', alumnoData.id);
+
+          const idsVistos = (progresoData || []).map((p: any) => p.material_id);
+
+          const ramosConProgreso = ramosMapeados.map((ramo: any) => {
+            const unidadesDelRamo = (unidadesData || []).filter((u: any) => u.ramo_id === ramo.id).map((u: any) => u.id);
+            const materialesDelRamo = materialesData.filter((m: any) => unidadesDelRamo.includes(m.unidad_id));
+            
+            const totalMateriales = materialesDelRamo.length;
+            const vistosMateriales = materialesDelRamo.filter((m: any) => idsVistos.includes(m.id)).length;
+
+            let porcentaje = 0;
+            if (totalMateriales > 0) {
+              porcentaje = Math.round((vistosMateriales / totalMateriales) * 100);
+            }
+
+            return {
+              ...ramo,
+              progreso: porcentaje 
+            };
+          });
+
+          setRamosInscritos(ramosConProgreso);
+        } else {
+          setRamosInscritos([]);
         }
 
       } catch (error) {

@@ -17,9 +17,8 @@ export default function Ubicacion() {
           </h2>
           <div className="flex flex-col md:flex-row gap-8 items-center">
             <div className="w-full md:w-1/2 bg-stone-200 rounded-2xl overflow-hidden shadow-inner h-[250px] relative border border-stone-300">
-              {/* Puedes cambiar la url del src por el iframe de Google Maps de tu ubicación real */}
               <iframe 
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3329.4921676643214!2d-70.64827000000001!3d-33.43641!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9662c5a2c2b3dc95%3A0xc6a82b4da36c3489!2sPlaza%20de%20Armas%20de%20Santiago!5e0!3m2!1ses-419!2scl!4v1700000000000!5m2!1ses-419!2scl" 
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3344.434411561406!2d-71.6193819!3d-33.0450283!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9689e0d7fbd90c75%3A0x33255bb6dc1d4a00!2zUGxhemEgU2ltw7NuIEJvbMOtdmFyIDE2NTMsIFZhbHBhcmHDrXNv!5e0!3m2!1ses-419!2scl!4v1785856277895!5m2!1ses-419!2scl" 
                 width="100%" 
                 height="100%" 
                 style={{ border: 0 }} 
@@ -36,7 +35,8 @@ export default function Ubicacion() {
                 </div>
                 <div>
                   <p className="font-bold text-stone-800">Sede Principal</p>
-                  <p>Av. Libertador Bernardo O'Higgins 1234<br/>Santiago, Chile</p>
+                  {/* ACTUALIZA ESTE TEXTO CON TU NUEVA DIRECCIÓN */}
+                  <p>Plaza Simón Bolívar, 1653<br/>Valparaíso</p>
                 </div>
               </div>
               <div className="flex items-start gap-4">

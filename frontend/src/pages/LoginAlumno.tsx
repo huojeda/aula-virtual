@@ -18,7 +18,14 @@ export default function LoginAlumno() {
     setCargando(true);
 
     try {
-      // 1. Vamos a Supabase a buscar al alumno
+      // 1. LIMPIEZA ABSOLUTA DE SESIONES PREVIAS
+      // Cierra cualquier sesión activa de Supabase (Profesor)
+      await supabase.auth.signOut();
+      
+      // Borra cualquier sesión previa de alumno guardada en el navegador
+      localStorage.removeItem('alumnoActivo');
+
+      // 2. Vamos a Supabase a buscar al alumno
       const { data: alumno, error: authError } = await supabase
         .from('alumnos')
         .select('*')
@@ -31,10 +38,10 @@ export default function LoginAlumno() {
         throw new Error('RUT o contraseña incorrectos.');
       }
 
-      // 2. Si todo sale bien, le damos el "Pase VIP" en el navegador
+      // 3. Guardamos el nuevo alumno en localStorage
       localStorage.setItem('alumnoActivo', JSON.stringify(alumno));
       
-      // 3. Y lo dejamos pasar al Dashboard
+      // 4. Redirigimos al Dashboard
       navigate('/perfil');
 
     } catch (err: any) {
