@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { BookOpen, Plus, Search, MoreVertical, Link as LinkIcon, X } from 'lucide-react';
+import { BookOpen, Plus, Search, MoreVertical, Link as LinkIcon, X, Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { Trash2 } from 'lucide-react';
+import { Trash2, Copy } from 'lucide-react';
 
 export default function RamosProfesor() {
   const [ramos, setRamos] = useState<any[]>([]);
@@ -41,9 +41,16 @@ export default function RamosProfesor() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
+      // 1. GENERAMOS EL PIN DE 4 CARACTERES PARA EL RAMO
+      const pinAleatorio = Math.random().toString(36).substring(2, 6).toUpperCase();
+
       const { data, error } = await supabase
         .from('ramos')
-        .insert([{ nombre: nuevoNombre, profesor_id: user.id }])
+        .insert([{ 
+          nombre: nuevoNombre, 
+          profesor_id: user.id,
+          pin: pinAleatorio // 2. LO ENVIAMOS A LA BASE DE DATOS
+        }])
         .select();
 
       if (error) throw error;
@@ -58,16 +65,29 @@ export default function RamosProfesor() {
     }
   };
 
-  const copiarLink = async (ramo: any) => {
+  // FUNCIÓN PARA COPIAR SOLO EL LINK UNIVERSAL
+  const copiarSoloLink = async (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
     try {
       const urlAcceso = `${window.location.origin}/ingresar-pin`;
-      const textoACopiar = `¡Hola! Ingresa al material de "${ramo.nombre}" aquí: ${urlAcceso}\nTu PIN de acceso es: ${ramo.pin}`;
-      await navigator.clipboard.writeText(textoACopiar);
-      alert(`¡Link y PIN copiados al portapapeles!`);
+      await navigator.clipboard.writeText(urlAcceso);
+      alert('¡Link de acceso copiado al portapapeles!');
+      setMenuAbiertoId(null);
     } catch (err) {
-      console.error('Error al copiar:', err);
+      console.error('Error al copiar link:', err);
     }
-    setMenuAbiertoId(null);
+  };
+
+  // FUNCIÓN PARA COPIAR SOLO EL PIN DEL RAMO
+  const copiarSoloPin = async (pinParaCopiar: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(pinParaCopiar);
+      alert(`¡PIN ${pinParaCopiar} copiado al portapapeles!`);
+      setMenuAbiertoId(null);
+    } catch (err) {
+      console.error('Error al copiar PIN:', err);
+    }
   };
 
   const handleEliminarRamo = async (ramoId: string) => {
@@ -119,9 +139,14 @@ export default function RamosProfesor() {
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMenuAbiertoId(null)}></div>
                     <div className="absolute top-10 right-0 w-48 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 z-50 overflow-hidden">
-                      <button onClick={() => copiarLink(ramo)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-100 flex items-center gap-2">
-                        <LinkIcon className="h-4 w-4" /> Copiar Link/PIN
+                      {/* NUEVOS BOTONES SEPARADOS PARA EL MENÚ DEL RAMO */}
+                      <button onClick={(e) => copiarSoloLink(e)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-100 flex items-center gap-2">
+                        <LinkIcon className="h-4 w-4" /> Copiar Link Acceso
                       </button>
+                      <button onClick={(e) => copiarSoloPin(ramo.pin || '----', e)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-[#8b7355] hover:bg-stone-100 flex items-center gap-2">
+                        <Lock className="h-4 w-4" /> Copiar PIN: {ramo.pin || '----'}
+                      </button>
+                      <div className="h-px bg-stone-200 my-1"></div>
                       <button onClick={() => handleEliminarRamo(ramo.id)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2">
                         <Trash2 className="h-4 w-4" /> Eliminar Ramo
                       </button>
@@ -130,8 +155,8 @@ export default function RamosProfesor() {
                 )}
               </div>
               <Link to={`/ramo/${ramo.id}`} className="block h-full">
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-5 shadow-sm border border-black/5 ${ramo.color}`}>
-                  <BookOpen className="h-7 w-7 opacity-80" />
+                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-5 shadow-sm border border-black/5 ${ramo.color || 'bg-white'}`}>
+                  <BookOpen className="h-7 w-7 text-stone-700 opacity-80" />
                 </div>
                 <h3 className="font-bold text-xl text-stone-800 mb-2 leading-tight pr-8">{ramo.nombre}</h3>
                 <div className="flex items-center gap-2 mb-6">
@@ -163,6 +188,7 @@ export default function RamosProfesor() {
                 <label className="block text-sm font-bold text-stone-700 mb-1.5">Nombre del Ramo</label>
                 <input type="text" required value={nuevoNombre} onChange={(e) => setNuevoNombre(e.target.value)} placeholder="Ej: Matemáticas" className="w-full px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#8b7355] transition-all" />
               </div>
+              <p className="text-xs text-stone-500 font-medium mt-2">El Link y PIN de seguridad se generarán automáticamente.</p>
               <div className="flex gap-4 pt-4 border-t border-stone-200 mt-2">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 px-4 py-3 rounded-xl font-bold text-stone-600 bg-stone-200 hover:bg-stone-300 transition-colors">Cancelar</button>
                 <button type="submit" className="flex-1 px-4 py-3 rounded-xl font-bold text-white bg-[#8b7355] hover:bg-[#766248] shadow-md transition-colors">Crear Ramo</button>

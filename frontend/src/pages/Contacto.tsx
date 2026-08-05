@@ -18,12 +18,35 @@ export default function Contacto() {
     setEstadoEnvio('idle');
 
     try {
-      const { error } = await supabase
+      // 1. Guardamos el mensaje en Supabase como respaldo (tu código original)
+      const { error: supabaseError } = await supabase
         .from('mensajes_contacto')
         .insert([{ nombre, email, mensaje }]);
 
-      if (error) throw error;
+      if (supabaseError) throw supabaseError;
 
+      // 2. ENVIAMOS EL CORREO usando el método exacto que te dio Web3Forms
+      const formData = new FormData();
+      formData.append("access_key", "deda2e7b-eb20-467f-a4ac-22d4a41b3de5"); // Tu llave real
+      formData.append("name", nombre);
+      formData.append("email", email);
+      formData.append("message", mensaje);
+      // Extras opcionales para que el correo se vea más profesional:
+      formData.append("subject", `Nuevo mensaje de Aula Virtual de: ${nombre}`);
+      formData.append("from_name", "Portal Aula Virtual");
+
+      const response = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        body: formData
+      });
+
+      const data = await response.json();
+      
+      if (!data.success) {
+        throw new Error("Error al enviar el correo con Web3Forms");
+      }
+
+      // 3. Si todo sale bien, limpiamos el formulario y mostramos éxito
       setEstadoEnvio('enviado');
       setNombre('');
       setEmail('');
@@ -109,11 +132,11 @@ export default function Contacto() {
           <div className="mt-8 pt-6 border-t border-stone-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex items-center gap-3 text-stone-600 bg-white p-3 rounded-xl border border-stone-200 shadow-sm">
                <Phone className="h-5 w-5 text-[#8b7355]" />
-               <span className="text-sm font-bold">+56 9 1234 5678</span>
+               <span className="text-sm font-bold">+569 9109 6576</span>
             </div>
             <div className="flex items-center gap-3 text-stone-600 bg-white p-3 rounded-xl border border-stone-200 shadow-sm">
                <Mail className="h-5 w-5 text-[#8b7355]" />
-               <span className="text-sm font-bold truncate">contacto@aulavirtual.cl</span>
+               <span className="text-sm font-bold truncate">eli.ojeda.p@icloud.com</span>
             </div>
           </div>
         </div>

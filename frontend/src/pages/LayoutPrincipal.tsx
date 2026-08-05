@@ -74,7 +74,7 @@ export default function LayoutPrincipal() {
 
   return (
     <div className="min-h-screen flex font-sans text-stone-800 relative overflow-hidden" style={{ backgroundImage: `url(${fondoImg})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
-      <div className="absolute inset-0 bg-stone-900/85 z-0"></div>
+      <div className="absolute inset-0 bg-stone-900/30 z-0"></div>
 
       <div className="z-10 flex w-full h-screen">
         
@@ -84,7 +84,7 @@ export default function LayoutPrincipal() {
         )}
 
         {/* SIDEBAR INTELIGENTE (Profe o Alumno) */}
-        <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-stone-900/95 md:bg-stone-900/50 backdrop-blur-xl border-r border-white/10 flex flex-col transform transition-transform duration-300 md:relative md:translate-x-0 ${menuMovilAbierto ? 'translate-x-0' : '-translate-x-full'}`}>
+        <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-stone-900/95 md:bg-stone-900/30 backdrop-blur-xl border-r border-white/10 flex flex-col transform transition-transform duration-300 md:relative md:translate-x-0 ${menuMovilAbierto ? 'translate-x-0' : '-translate-x-full'}`}>
           <div className="p-6 border-b border-white/10 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="bg-[#8b7355] p-2 rounded-xl shadow-sm"><BookOpen className="h-6 w-6 text-[#fcf9f2]" /></div>
