@@ -18,6 +18,10 @@ export default function Home() {
           <Link to="/quienes-somos" className="text-[#fcf9f2]/90 hover:text-white text-sm font-bold tracking-wide transition-colors drop-shadow-md">Quiénes Somos</Link>
           <Link to="/historia" className="text-[#fcf9f2]/90 hover:text-white text-sm font-bold tracking-wide transition-colors drop-shadow-md">Nuestra Historia</Link>
           <Link to="/ubicacion" className="text-[#fcf9f2]/90 hover:text-white text-sm font-bold tracking-wide transition-colors drop-shadow-md">Ubicación</Link>
+          
+          {/* Nuevo enlace a la Guía de Uso agregado aquí */}
+          <Link to="/ayuda" className="text-[#fcf9f2]/90 hover:text-white text-sm font-bold tracking-wide transition-colors drop-shadow-md">Guía de Uso</Link>
+          
           <Link to="/contacto" className="text-[#fcf9f2]/90 hover:text-white text-sm font-bold tracking-wide transition-colors drop-shadow-md">Contacto</Link>
         </div>
       </nav>
@@ -68,7 +72,6 @@ export default function Home() {
             <p className="text-stone-600 mb-6 text-sm h-10 leading-relaxed">
               Sube tu material, crea links públicos y gestiona a tus alumnos.
             </p>
-            {/* El botón del profesor mantiene el estilo "fantasma" (transparente con borde) pero en tonos café */}
             <Link to="/login-profesor" className="block w-full bg-transparent border-2 border-[#8b7355] text-[#8b7355] hover:bg-[#8b7355]/10 font-semibold py-2.5 px-4 rounded-xl transition-colors text-sm text-center">
               Acceso Profesores
             </Link>
@@ -83,7 +86,7 @@ export default function Home() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 text-stone-400">
             <a 
-              href="mailto:tu.correo@gmail.com" 
+              href="mailto:hu.ojeda@duocuc.cl" 
               className="flex items-center gap-1.5 hover:text-[#fcf9f2] transition-colors"
             >
               <Mail className="h-3.5 w-3.5" /> 

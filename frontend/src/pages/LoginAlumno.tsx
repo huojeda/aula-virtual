@@ -4,6 +4,13 @@ import { KeyRound, ArrowLeft, GraduationCap, IdCard, AlertCircle, Eye, EyeOff } 
 import fondoImg from '../assets/Fondo.png';
 import { supabase } from '../lib/supabase';
 
+// --- NUEVA FUNCIÓN UTILIDAD PARA LIMPIAR RUT ---
+const cleanRut = (rut: string) => {
+  if (!rut) return '';
+  // Deja solo números y la letra k/K, y lo pasa a mayúscula
+  return rut.replace(/[^0-9kK]/g, '').toUpperCase();
+};
+
 export default function LoginAlumno() {
   const navigate = useNavigate();
   const [rut, setRut] = useState('');
@@ -25,11 +32,14 @@ export default function LoginAlumno() {
       // Borra cualquier sesión previa de alumno guardada en el navegador
       localStorage.removeItem('alumnoActivo');
 
-      // 2. Vamos a Supabase a buscar al alumno
+      // --- 2. LIMPIAMOS EL RUT INGRESADO ANTES DE BUSCAR ---
+      const rutLimpio = cleanRut(rut);
+
+      // 3. Vamos a Supabase a buscar al alumno con el RUT LIMPIO
       const { data: alumno, error: authError } = await supabase
         .from('alumnos')
         .select('*')
-        .eq('rut', rut)
+        .eq('rut', rutLimpio) // <-- Aquí aplicamos el filtro clave
         .eq('password', password)
         .single();
 
@@ -38,10 +48,10 @@ export default function LoginAlumno() {
         throw new Error('RUT o contraseña incorrectos.');
       }
 
-      // 3. Guardamos el nuevo alumno en localStorage
+      // 4. Guardamos el nuevo alumno en localStorage
       localStorage.setItem('alumnoActivo', JSON.stringify(alumno));
       
-      // 4. Redirigimos al Dashboard
+      // 5. Redirigimos al Dashboard
       navigate('/perfil');
 
     } catch (err: any) {
@@ -110,7 +120,7 @@ export default function LoginAlumno() {
                   onChange={(e) => setRut(e.target.value)}
                   disabled={cargando}
                   className="block w-full pl-10 pr-3 py-2.5 border border-stone-300 rounded-xl bg-white/50 text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#8b7355]/50 focus:border-[#8b7355] transition-all"
-                  placeholder="Ej: 12345678-9"
+                  placeholder="Ej: 12.345.678-9"
                 />
               </div>
             </div>

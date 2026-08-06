@@ -25,6 +25,7 @@ import UnidadCompartida from './pages/UnidadCompartida';
 
 import Configuracion from './pages/Configuracion';
 
+import Ayuda from './pages/Ayuda';
 import QuienesSomos from './pages/QuienesSomos';
 import NuestraHistoria from './pages/NuestraHistoria';
 import Ubicacion from './pages/Ubicacion';
@@ -51,6 +52,7 @@ function App() {
         <Route path="/historia" element={<NuestraHistoria />} />
         <Route path="/ubicacion" element={<Ubicacion />} />
         <Route path="/contacto" element={<Contacto />} />
+        <Route path="/ayuda" element={<Ayuda />} />
 
         <Route path="/ramo/:id" element={<DetalleRamo />} />
         <Route path="/unidad/:id" element={<DetalleUnidad />} />

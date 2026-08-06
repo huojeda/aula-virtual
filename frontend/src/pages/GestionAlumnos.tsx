@@ -2,6 +2,13 @@ import { useState, useEffect } from 'react';
 import { BookOpen, Plus, Search, MoreHorizontal, Mail, IdCard, X, UserPlus, Pencil, Trash2, Save, TrendingUp } from 'lucide-react';
 import { supabase } from '../lib/supabase'; 
 
+// --- NUEVA FUNCIÓN UTILIDAD PARA LIMPIAR RUT ---
+const cleanRut = (rut: string) => {
+  if (!rut) return '';
+  // Deja solo números y la letra k/K, y lo pasa a mayúscula
+  return rut.replace(/[^0-9kK]/g, '').toUpperCase();
+};
+
 export default function GestionAlumnos() {
   const [alumnos, setAlumnos] = useState<any[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -23,7 +30,7 @@ export default function GestionAlumnos() {
   const [ramosDelAlumno, setRamosDelAlumno] = useState<string[]>([]);
   const [guardandoCambios, setGuardandoCambios] = useState(false);
 
-  // --- NUEVOS ESTADOS PARA EL MODAL DE PROGRESO ---
+  // --- ESTADOS PARA EL MODAL DE PROGRESO ---
   const [isProgresoModalOpen, setIsProgresoModalOpen] = useState(false);
   const [alumnoProgreso, setAlumnoProgreso] = useState<any>(null);
   const [ramosProgreso, setRamosProgreso] = useState<any[]>([]);
@@ -55,12 +62,16 @@ export default function GestionAlumnos() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const numerosRut = nuevoRut.replace(/\D/g, '');
+      // --- APLICAMOS LA LIMPIEZA DEL RUT AQUÍ ---
+      const rutLimpio = cleanRut(nuevoRut);
+
+      // Usamos el rutLimpio para generar la contraseña temporal (quitando la K si la tuviera)
+      const numerosRut = rutLimpio.replace(/\D/g, '');
       const passwordPorDefecto = numerosRut.substring(0, 4) || '1234';
 
       const { data, error } = await supabase
         .from('alumnos')
-        .insert([{ nombre: nuevoNombre, rut: nuevoRut, email: nuevoEmail, profesor_id: user.id, password: passwordPorDefecto }])
+        .insert([{ nombre: nuevoNombre, rut: rutLimpio, email: nuevoEmail, profesor_id: user.id, password: passwordPorDefecto }])
         .select();
 
       if (error) throw error;
@@ -97,17 +108,20 @@ export default function GestionAlumnos() {
   const guardarEdicionCompleta = async (e: React.FormEvent) => {
     e.preventDefault(); setGuardandoCambios(true);
     try {
-      await supabase.from('alumnos').update({ nombre: editNombre, rut: editRut, email: editEmail }).eq('id', alumnoEditando.id);
+      // --- APLICAMOS LA LIMPIEZA DEL RUT AQUÍ TAMBIÉN ---
+      const rutLimpio = cleanRut(editRut);
+
+      await supabase.from('alumnos').update({ nombre: editNombre, rut: rutLimpio, email: editEmail }).eq('id', alumnoEditando.id);
       await supabase.from('alumnos_ramos').delete().eq('alumno_id', alumnoEditando.id);
       if (ramosDelAlumno.length > 0) {
         await supabase.from('alumnos_ramos').insert(ramosDelAlumno.map(ramoId => ({ alumno_id: alumnoEditando.id, ramo_id: ramoId })));
       }
-      setAlumnos(alumnos.map(a => a.id === alumnoEditando.id ? { ...a, nombre: editNombre, rut: editRut, email: editEmail, ramos: ramosDelAlumno.length } : a));
+      setAlumnos(alumnos.map(a => a.id === alumnoEditando.id ? { ...a, nombre: editNombre, rut: rutLimpio, email: editEmail, ramos: ramosDelAlumno.length } : a));
       setIsEditModalOpen(false);
     } catch (error) { alert("Error al guardar"); } finally { setGuardandoCambios(false); }
   };
 
-  // --- NUEVA FUNCIÓN PARA CALCULAR EL PROGRESO ON-DEMAND ---
+  // --- FUNCIÓN PARA CALCULAR EL PROGRESO ON-DEMAND ---
   const abrirModalProgreso = async (alumno: any) => {
     setMenuAbiertoId(null);
     setAlumnoProgreso(alumno);
@@ -161,31 +175,21 @@ export default function GestionAlumnos() {
           
         if (progError) {
           console.error("Error leyendo progreso:", progError);
-          // Si hay error aquí, suele ser por Políticas de Seguridad (RLS) en Supabase
         }
         
         const idsVistos = (progresoData || []).map((p: any) => p.material_id);
 
-        // --- ESTO ES LO QUE NOS DIRÁ LA VERDAD ---
-        console.log("ID del alumno:", alumno.id);
-        console.log("Materiales vistos traídos de la BD:", idsVistos);
-        console.log("Materiales totales del ramo:", materialesData.map(m => m.id));
-        // ----------------------------------------
-
-        // 5. Matemática cruzada BLINDADA (Forzando String para evitar problemas de tipos)
+        // 5. Matemática cruzada BLINDADA
         const ramosConProgreso = ramosMapeados.map((ramo: any) => {
-          // Filtramos unidades forzando String
           const unidadesDelRamo = (unidadesData || [])
             .filter((u: any) => String(u.ramo_id) === String(ramo.id))
             .map((u: any) => String(u.id));
             
-          // Filtramos materiales forzando String
           const materialesDelRamo = materialesData
             .filter((m: any) => unidadesDelRamo.includes(String(m.unidad_id)));
           
           const totalMateriales = materialesDelRamo.length;
           
-          // Filtramos vistos forzando String
           const vistosMateriales = materialesDelRamo
             .filter((m: any) => idsVistos.some(v => String(v) === String(m.id))).length;
 
@@ -263,10 +267,8 @@ export default function GestionAlumnos() {
                         <>
                           <div className="fixed inset-0 z-40" onClick={() => setMenuAbiertoId(null)}></div>
                           <div className="absolute top-12 right-6 md:right-12 w-48 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 z-50 overflow-hidden">
-                            {/* NUEVO BOTÓN DE PROGRESO */}
                             <button onClick={() => abrirModalProgreso(alumno)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-blue-600 hover:bg-stone-100 flex items-center gap-2"><TrendingUp className="h-4 w-4" /> Ver Progreso</button>
                             <div className="h-px bg-stone-200 my-1"></div>
-                            
                             <button onClick={() => abrirModalEditar(alumno)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-[#8b7355] hover:bg-stone-100 flex items-center gap-2"><Pencil className="h-4 w-4" /> Editar Ramos/Perfil</button>
                             <div className="h-px bg-stone-200 my-1"></div>
                             <button onClick={() => handleEliminarAlumno(alumno.id)} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2"><Trash2 className="h-4 w-4" /> Eliminar Alumno</button>
@@ -290,7 +292,7 @@ export default function GestionAlumnos() {
             <h2 className="text-xl md:text-2xl font-bold text-stone-800 mb-6 flex items-center gap-2"><UserPlus className="h-6 w-6 text-[#8b7355]" /> Agregar Alumno</h2>
             <form onSubmit={handleAgregarAlumno} className="space-y-4">
               <div><label className="block text-sm font-bold text-stone-700 mb-1.5">Nombre Completo</label><input type="text" required value={nuevoNombre} onChange={(e) => setNuevoNombre(e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:ring-2 focus:ring-[#8b7355]" /></div>
-              <div><label className="block text-sm font-bold text-stone-700 mb-1.5">RUT</label><input type="text" required value={nuevoRut} onChange={(e) => setNuevoRut(e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:ring-2 focus:ring-[#8b7355]" /></div>
+              <div><label className="block text-sm font-bold text-stone-700 mb-1.5">RUT</label><input type="text" required value={nuevoRut} onChange={(e) => setNuevoRut(e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:ring-2 focus:ring-[#8b7355]" placeholder="Ej: 12.345.678-9" /></div>
               <div><label className="block text-sm font-bold text-stone-700 mb-1.5">Correo Electrónico</label><input type="email" required value={nuevoEmail} onChange={(e) => setNuevoEmail(e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:ring-2 focus:ring-[#8b7355]" /></div>
               <div className="bg-blue-50/50 p-3 rounded-xl border border-blue-100 mt-2"><p className="text-xs text-stone-600 font-medium"><span className="font-bold text-[#8b7355]">Nota:</span> Contraseña inicial serán los primeros 4 números del RUT.</p></div>
               <div className="flex gap-4 pt-4 border-t border-stone-200 mt-2">
